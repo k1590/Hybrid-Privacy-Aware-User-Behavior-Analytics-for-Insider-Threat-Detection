@@ -1,0 +1,1117 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {
+    "hyperedges": [
+      {
+        "id": "exactdata_dataset_components",
+        "label": "ExactData Dataset Components",
+        "nodes": [
+          "license_txt",
+          "readme_txt",
+          "logon_csv",
+          "device_csv",
+          "http_csv",
+          "email_csv",
+          "file_csv",
+          "psychometric_csv"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0
+      },
+      {
+        "id": "insider_threat_analysis_pipeline",
+        "label": "Insider Threat Detection Analysis Pipeline",
+        "nodes": [
+          "test_data_files",
+          "anomaly_detection_features",
+          "insider_threats",
+          "red_team_scenarios",
+          "lightgbm_model",
+          "random_forest_model",
+          "auc_score",
+          "high_risk_users"
+        ],
+        "relation": "participate_in",
+        "confidence": "INFERRED",
+        "confidence_score": 0.75
+      },
+      {
+        "id": "risk_level_categories",
+        "label": "User Risk Level Categories",
+        "nodes": [
+          "low_risk_category",
+          "medium_risk_category",
+          "high_risk_category",
+          "risk_distribution_png"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0
+      },
+      {
+        "id": "top_risk_prediction_features",
+        "label": "Top Risk Prediction Features",
+        "nodes": [
+          "logon_hour_variability",
+          "device_event_count",
+          "email_recipient_count",
+          "file_copy_frequency",
+          "http_activity",
+          "shap_summary_png"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0
+      },
+      {
+        "id": "model_evaluation_metrics",
+        "label": "Model Evaluation Metrics",
+        "nodes": [
+          "lightgbm_model",
+          "random_forest_model",
+          "auc_score",
+          "accuracy_score",
+          "report_pdf"
+        ],
+        "relation": "participate_in",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "label": "app.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py",
+      "source_location": "L1",
+      "id": "app_py",
+      "community": 4,
+      "norm_label": "app.py"
+    },
+    {
+      "label": "recalculate_risk()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py",
+      "source_location": "L9",
+      "id": "app_recalculate_risk",
+      "community": 4,
+      "norm_label": "recalculate_risk()"
+    },
+    {
+      "label": "highlight()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py",
+      "source_location": "L207",
+      "id": "app_highlight",
+      "community": 4,
+      "norm_label": "highlight()"
+    },
+    {
+      "label": "auth.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\auth.py",
+      "source_location": "L1",
+      "id": "auth_py",
+      "community": 8,
+      "norm_label": "auth.py"
+    },
+    {
+      "label": "login()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\auth.py",
+      "source_location": "L3",
+      "id": "auth_login",
+      "community": 8,
+      "norm_label": "login()"
+    },
+    {
+      "label": "download_dataset.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\download_dataset.py",
+      "source_location": "L1",
+      "id": "download_dataset_py",
+      "community": 13,
+      "norm_label": "download_dataset.py"
+    },
+    {
+      "label": "explore_data.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\explore_data.py",
+      "source_location": "L1",
+      "id": "explore_data_py",
+      "community": 14,
+      "norm_label": "explore_data.py"
+    },
+    {
+      "label": "realtime_system.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\realtime_system.py",
+      "source_location": "L1",
+      "id": "realtime_system_py",
+      "community": 15,
+      "norm_label": "realtime_system.py"
+    },
+    {
+      "label": "report.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\report.py",
+      "source_location": "L1",
+      "id": "report_py",
+      "community": 9,
+      "norm_label": "report.py"
+    },
+    {
+      "label": "generate_report()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\report.py",
+      "source_location": "L4",
+      "id": "report_generate_report",
+      "community": 9,
+      "norm_label": "generate_report()"
+    },
+    {
+      "label": "simulator.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\simulator.py",
+      "source_location": "L1",
+      "id": "simulator_py",
+      "community": 10,
+      "norm_label": "simulator.py"
+    },
+    {
+      "label": "simulate_attack()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\simulator.py",
+      "source_location": "L3",
+      "id": "simulator_simulate_attack",
+      "community": 10,
+      "norm_label": "simulate_attack()"
+    },
+    {
+      "label": "train_model.py",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\train_model.py",
+      "source_location": "L1",
+      "id": "train_model_py",
+      "community": 11,
+      "norm_label": "train_model.py"
+    },
+    {
+      "label": "generate_alert()",
+      "file_type": "code",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\train_model.py",
+      "source_location": "L88",
+      "id": "train_model_generate_alert",
+      "community": 11,
+      "norm_label": "generate_alert()"
+    },
+    {
+      "label": "AGENTS.md",
+      "file_type": "document",
+      "source_file": "AGENTS.md",
+      "id": "agents_md",
+      "community": 5,
+      "norm_label": "agents.md"
+    },
+    {
+      "label": "Graphify Knowledge Graph Tool",
+      "file_type": "code",
+      "source_file": "AGENTS.md",
+      "id": "graphify",
+      "community": 5,
+      "norm_label": "graphify knowledge graph tool"
+    },
+    {
+      "label": "Graphify Output Directory",
+      "file_type": "code",
+      "source_file": "AGENTS.md",
+      "id": "graphify_out",
+      "community": 5,
+      "norm_label": "graphify output directory"
+    },
+    {
+      "label": "ExactData End User Agreement",
+      "file_type": "document",
+      "source_file": "data/license.txt",
+      "id": "license_txt",
+      "community": 0,
+      "norm_label": "exactdata end user agreement"
+    },
+    {
+      "label": "ExactData LLC",
+      "file_type": "code",
+      "source_file": "data/license.txt",
+      "id": "exactdata_llc",
+      "community": 0,
+      "norm_label": "exactdata llc"
+    },
+    {
+      "label": "ExactData Dynamic Data Generator (DDG)",
+      "file_type": "code",
+      "source_file": "data/license.txt",
+      "id": "ddg_tool",
+      "community": 0,
+      "norm_label": "exactdata dynamic data generator (ddg)"
+    },
+    {
+      "label": "Test Data Files",
+      "file_type": "code",
+      "source_file": "data/license.txt",
+      "id": "test_data_files",
+      "community": 0,
+      "norm_label": "test data files"
+    },
+    {
+      "label": "Carnegie Mellon University",
+      "file_type": "code",
+      "source_file": "data/license.txt",
+      "id": "carnegie_mellon_university",
+      "community": 12,
+      "norm_label": "carnegie mellon university"
+    },
+    {
+      "label": "SEI Agreement #12-00121-EXP-000",
+      "file_type": "code",
+      "source_file": "data/license.txt",
+      "id": "sei_agreement",
+      "community": 12,
+      "norm_label": "sei agreement #12-00121-exp-000"
+    },
+    {
+      "label": "Dataset Release 4 Documentation",
+      "file_type": "document",
+      "source_file": "data/readme.txt",
+      "id": "readme_txt",
+      "community": 0,
+      "norm_label": "dataset release 4 documentation"
+    },
+    {
+      "label": "Logon Events Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "logon_csv",
+      "community": 7,
+      "norm_label": "logon events data"
+    },
+    {
+      "label": "Device Usage Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "device_csv",
+      "community": 1,
+      "norm_label": "device usage data"
+    },
+    {
+      "label": "HTTP Browsing Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "http_csv",
+      "community": 0,
+      "norm_label": "http browsing data"
+    },
+    {
+      "label": "Email Communication Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "email_csv",
+      "community": 6,
+      "norm_label": "email communication data"
+    },
+    {
+      "label": "File Copy Events Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "file_csv",
+      "community": 1,
+      "norm_label": "file copy events data"
+    },
+    {
+      "label": "Psychometric Scores Data",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "psychometric_csv",
+      "community": 0,
+      "norm_label": "psychometric scores data"
+    },
+    {
+      "label": "Big Five Personality Traits",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "big_5_traits",
+      "community": 0,
+      "norm_label": "big five personality traits"
+    },
+    {
+      "label": "Red Team Insider Threat Scenarios",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "red_team_scenarios",
+      "community": 0,
+      "norm_label": "red team insider threat scenarios"
+    },
+    {
+      "label": "Insider Threat Actors",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "insider_threats",
+      "community": 0,
+      "norm_label": "insider threat actors"
+    },
+    {
+      "label": "Anomaly Detection Features",
+      "file_type": "code",
+      "source_file": "data/readme.txt",
+      "id": "anomaly_detection_features",
+      "community": 0,
+      "norm_label": "anomaly detection features"
+    },
+    {
+      "label": "Insider Threat Detection Results Report",
+      "file_type": "paper",
+      "source_file": "results/report.pdf",
+      "id": "report_pdf",
+      "community": 2,
+      "norm_label": "insider threat detection results report"
+    },
+    {
+      "label": "LightGBM Model",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "lightgbm_model",
+      "community": 2,
+      "norm_label": "lightgbm model"
+    },
+    {
+      "label": "Random Forest Model",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "random_forest_model",
+      "community": 2,
+      "norm_label": "random forest model"
+    },
+    {
+      "label": "Area Under Curve Score",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "auc_score",
+      "community": 2,
+      "norm_label": "area under curve score"
+    },
+    {
+      "label": "Accuracy Score",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "accuracy_score",
+      "community": 2,
+      "norm_label": "accuracy score"
+    },
+    {
+      "label": "High Risk User Predictions",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "high_risk_users",
+      "community": 2,
+      "norm_label": "high risk user predictions"
+    },
+    {
+      "label": "USB Device Usage Risk Indicator",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "usb_usage",
+      "community": 1,
+      "norm_label": "usb device usage risk indicator"
+    },
+    {
+      "label": "Email Behavior Change Risk Indicator",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "email_behavior",
+      "community": 6,
+      "norm_label": "email behavior change risk indicator"
+    },
+    {
+      "label": "Logon Anomaly Risk Indicator",
+      "file_type": "code",
+      "source_file": "results/report.pdf",
+      "id": "logon_anomaly",
+      "community": 7,
+      "norm_label": "logon anomaly risk indicator"
+    },
+    {
+      "label": "Risk Distribution Pie Chart",
+      "file_type": "image",
+      "source_file": "results/risk_distribution.png",
+      "id": "risk_distribution_png",
+      "community": 3,
+      "norm_label": "risk distribution pie chart"
+    },
+    {
+      "label": "Low Risk Category (75%)",
+      "file_type": "code",
+      "source_file": "results/risk_distribution.png",
+      "id": "low_risk_category",
+      "community": 3,
+      "norm_label": "low risk category (75%)"
+    },
+    {
+      "label": "Medium Risk Category (18%)",
+      "file_type": "code",
+      "source_file": "results/risk_distribution.png",
+      "id": "medium_risk_category",
+      "community": 3,
+      "norm_label": "medium risk category (18%)"
+    },
+    {
+      "label": "High Risk Category (7%)",
+      "file_type": "code",
+      "source_file": "results/risk_distribution.png",
+      "id": "high_risk_category",
+      "community": 3,
+      "norm_label": "high risk category (7%)"
+    },
+    {
+      "label": "SHAP Feature Importance Summary",
+      "file_type": "image",
+      "source_file": "results/shap_summary.png",
+      "id": "shap_summary_png",
+      "community": 1,
+      "norm_label": "shap feature importance summary"
+    },
+    {
+      "label": "Logon Hour Variability",
+      "file_type": "code",
+      "source_file": "results/shap_summary.png",
+      "id": "logon_hour_variability",
+      "community": 7,
+      "norm_label": "logon hour variability"
+    },
+    {
+      "label": "Device Event Count",
+      "file_type": "code",
+      "source_file": "results/shap_summary.png",
+      "id": "device_event_count",
+      "community": 1,
+      "norm_label": "device event count"
+    },
+    {
+      "label": "Email Recipient Count",
+      "file_type": "code",
+      "source_file": "results/shap_summary.png",
+      "id": "email_recipient_count",
+      "community": 6,
+      "norm_label": "email recipient count"
+    },
+    {
+      "label": "File Copy Frequency",
+      "file_type": "code",
+      "source_file": "results/shap_summary.png",
+      "id": "file_copy_frequency",
+      "community": 1,
+      "norm_label": "file copy frequency"
+    },
+    {
+      "label": "HTTP Activity Feature",
+      "file_type": "code",
+      "source_file": "results/shap_summary.png",
+      "id": "http_activity",
+      "community": 1,
+      "norm_label": "http activity feature"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_src": "app_py",
+      "_tgt": "app_recalculate_risk",
+      "source": "app_py",
+      "target": "app_recalculate_risk",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py",
+      "source_location": "L207",
+      "weight": 1.0,
+      "_src": "app_py",
+      "_tgt": "app_highlight",
+      "source": "app_py",
+      "target": "app_highlight",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\auth.py",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_src": "auth_py",
+      "_tgt": "auth_login",
+      "source": "auth_py",
+      "target": "auth_login",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\report.py",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_src": "report_py",
+      "_tgt": "report_generate_report",
+      "source": "report_py",
+      "target": "report_generate_report",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\simulator.py",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_src": "simulator_py",
+      "_tgt": "simulator_simulate_attack",
+      "source": "simulator_py",
+      "target": "simulator_simulate_attack",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\train_model.py",
+      "source_location": "L88",
+      "weight": 1.0,
+      "_src": "train_model_py",
+      "_tgt": "train_model_generate_alert",
+      "source": "train_model_py",
+      "target": "train_model_generate_alert",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "agents_md",
+      "_tgt": "graphify",
+      "source": "agents_md",
+      "target": "graphify"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "graphify",
+      "_tgt": "graphify_out",
+      "source": "graphify",
+      "target": "graphify_out"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "test_data_files",
+      "_tgt": "license_txt",
+      "source": "license_txt",
+      "target": "test_data_files"
+    },
+    {
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "exactdata_llc",
+      "_tgt": "ddg_tool",
+      "source": "exactdata_llc",
+      "target": "ddg_tool"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "exactdata_llc",
+      "_tgt": "test_data_files",
+      "source": "exactdata_llc",
+      "target": "test_data_files"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "ddg_tool",
+      "_tgt": "readme_txt",
+      "source": "ddg_tool",
+      "target": "readme_txt"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "test_data_files",
+      "_tgt": "readme_txt",
+      "source": "test_data_files",
+      "target": "readme_txt"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "test_data_files",
+      "_tgt": "report_pdf",
+      "source": "test_data_files",
+      "target": "report_pdf"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "carnegie_mellon_university",
+      "_tgt": "sei_agreement",
+      "source": "carnegie_mellon_university",
+      "target": "sei_agreement"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "logon_csv",
+      "source": "readme_txt",
+      "target": "logon_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "device_csv",
+      "source": "readme_txt",
+      "target": "device_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "http_csv",
+      "source": "readme_txt",
+      "target": "http_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "email_csv",
+      "source": "readme_txt",
+      "target": "email_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "file_csv",
+      "source": "readme_txt",
+      "target": "file_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "psychometric_csv",
+      "source": "readme_txt",
+      "target": "psychometric_csv"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "big_5_traits",
+      "source": "readme_txt",
+      "target": "big_5_traits"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "insider_threats",
+      "source": "readme_txt",
+      "target": "insider_threats"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "readme_txt",
+      "_tgt": "anomaly_detection_features",
+      "source": "readme_txt",
+      "target": "anomaly_detection_features"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "readme_txt",
+      "_tgt": "report_pdf",
+      "source": "readme_txt",
+      "target": "report_pdf"
+    },
+    {
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "_src": "logon_csv",
+      "_tgt": "logon_anomaly",
+      "source": "logon_csv",
+      "target": "logon_anomaly"
+    },
+    {
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "_src": "device_csv",
+      "_tgt": "usb_usage",
+      "source": "device_csv",
+      "target": "usb_usage"
+    },
+    {
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "_src": "email_csv",
+      "_tgt": "email_behavior",
+      "source": "email_csv",
+      "target": "email_behavior"
+    },
+    {
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "file_copy_frequency",
+      "_tgt": "file_csv",
+      "source": "file_csv",
+      "target": "file_copy_frequency"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "psychometric_csv",
+      "_tgt": "big_5_traits",
+      "source": "psychometric_csv",
+      "target": "big_5_traits"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "insider_threats",
+      "_tgt": "red_team_scenarios",
+      "source": "red_team_scenarios",
+      "target": "insider_threats"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "lightgbm_model",
+      "source": "report_pdf",
+      "target": "lightgbm_model"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "random_forest_model",
+      "source": "report_pdf",
+      "target": "random_forest_model"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "high_risk_users",
+      "source": "report_pdf",
+      "target": "high_risk_users"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "usb_usage",
+      "source": "report_pdf",
+      "target": "usb_usage"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "email_behavior",
+      "source": "report_pdf",
+      "target": "email_behavior"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "logon_anomaly",
+      "source": "report_pdf",
+      "target": "logon_anomaly"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "report_pdf",
+      "_tgt": "risk_distribution_png",
+      "source": "report_pdf",
+      "target": "risk_distribution_png"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "lightgbm_model",
+      "_tgt": "auc_score",
+      "source": "lightgbm_model",
+      "target": "auc_score"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "lightgbm_model",
+      "_tgt": "accuracy_score",
+      "source": "lightgbm_model",
+      "target": "accuracy_score"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "_src": "lightgbm_model",
+      "_tgt": "shap_summary_png",
+      "source": "lightgbm_model",
+      "target": "shap_summary_png"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "random_forest_model",
+      "_tgt": "auc_score",
+      "source": "random_forest_model",
+      "target": "auc_score"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "random_forest_model",
+      "_tgt": "accuracy_score",
+      "source": "random_forest_model",
+      "target": "accuracy_score"
+    },
+    {
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "_src": "random_forest_model",
+      "_tgt": "shap_summary_png",
+      "source": "random_forest_model",
+      "target": "shap_summary_png"
+    },
+    {
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "device_event_count",
+      "_tgt": "usb_usage",
+      "source": "usb_usage",
+      "target": "device_event_count"
+    },
+    {
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "email_recipient_count",
+      "_tgt": "email_behavior",
+      "source": "email_behavior",
+      "target": "email_recipient_count"
+    },
+    {
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "_src": "logon_hour_variability",
+      "_tgt": "logon_anomaly",
+      "source": "logon_anomaly",
+      "target": "logon_hour_variability"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "risk_distribution_png",
+      "_tgt": "low_risk_category",
+      "source": "risk_distribution_png",
+      "target": "low_risk_category"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "risk_distribution_png",
+      "_tgt": "medium_risk_category",
+      "source": "risk_distribution_png",
+      "target": "medium_risk_category"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "risk_distribution_png",
+      "_tgt": "high_risk_category",
+      "source": "risk_distribution_png",
+      "target": "high_risk_category"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "shap_summary_png",
+      "_tgt": "logon_hour_variability",
+      "source": "shap_summary_png",
+      "target": "logon_hour_variability"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "shap_summary_png",
+      "_tgt": "device_event_count",
+      "source": "shap_summary_png",
+      "target": "device_event_count"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "shap_summary_png",
+      "_tgt": "email_recipient_count",
+      "source": "shap_summary_png",
+      "target": "email_recipient_count"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "shap_summary_png",
+      "_tgt": "file_copy_frequency",
+      "source": "shap_summary_png",
+      "target": "file_copy_frequency"
+    },
+    {
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "_src": "shap_summary_png",
+      "_tgt": "http_activity",
+      "source": "shap_summary_png",
+      "target": "http_activity"
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "exactdata_dataset_components",
+      "label": "ExactData Dataset Components",
+      "nodes": [
+        "license_txt",
+        "readme_txt",
+        "logon_csv",
+        "device_csv",
+        "http_csv",
+        "email_csv",
+        "file_csv",
+        "psychometric_csv"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "id": "insider_threat_analysis_pipeline",
+      "label": "Insider Threat Detection Analysis Pipeline",
+      "nodes": [
+        "test_data_files",
+        "anomaly_detection_features",
+        "insider_threats",
+        "red_team_scenarios",
+        "lightgbm_model",
+        "random_forest_model",
+        "auc_score",
+        "high_risk_users"
+      ],
+      "relation": "participate_in",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75
+    },
+    {
+      "id": "risk_level_categories",
+      "label": "User Risk Level Categories",
+      "nodes": [
+        "low_risk_category",
+        "medium_risk_category",
+        "high_risk_category",
+        "risk_distribution_png"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "id": "top_risk_prediction_features",
+      "label": "Top Risk Prediction Features",
+      "nodes": [
+        "logon_hour_variability",
+        "device_event_count",
+        "email_recipient_count",
+        "file_copy_frequency",
+        "http_activity",
+        "shap_summary_png"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "id": "model_evaluation_metrics",
+      "label": "Model Evaluation Metrics",
+      "nodes": [
+        "lightgbm_model",
+        "random_forest_model",
+        "auc_score",
+        "accuracy_score",
+        "report_pdf"
+      ],
+      "relation": "participate_in",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    }
+  ]
+}

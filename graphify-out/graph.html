@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>graphify - graphify-out/graph.html</title>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0f0f1a;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #graph {
+      flex: 1;
+    }
+
+    #sidebar {
+      width: 280px;
+      background: #1a1a2e;
+      border-left: 1px solid #2a2a4e;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #search-wrap {
+      padding: 12px;
+      border-bottom: 1px solid #2a2a4e;
+    }
+
+    #search {
+      width: 100%;
+      background: #0f0f1a;
+      border: 1px solid #3a3a5e;
+      color: #e0e0e0;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    #search:focus {
+      border-color: #4E79A7;
+    }
+
+    #search-results {
+      max-height: 140px;
+      overflow-y: auto;
+      padding: 4px 12px;
+      border-bottom: 1px solid #2a2a4e;
+      display: none;
+    }
+
+    .search-item {
+      padding: 4px 6px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .search-item:hover {
+      background: #2a2a4e;
+    }
+
+    #info-panel {
+      padding: 14px;
+      border-bottom: 1px solid #2a2a4e;
+      min-height: 140px;
+    }
+
+    #info-panel h3 {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    #info-content {
+      font-size: 13px;
+      color: #ccc;
+      line-height: 1.6;
+    }
+
+    #info-content .field {
+      margin-bottom: 5px;
+    }
+
+    #info-content .field b {
+      color: #e0e0e0;
+    }
+
+    #info-content .empty {
+      color: #555;
+      font-style: italic;
+    }
+
+    .neighbor-link {
+      display: block;
+      padding: 2px 6px;
+      margin: 2px 0;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-left: 3px solid #333;
+    }
+
+    .neighbor-link:hover {
+      background: #2a2a4e;
+    }
+
+    #neighbors-list {
+      max-height: 160px;
+      overflow-y: auto;
+      margin-top: 4px;
+    }
+
+    #legend-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    #legend-wrap h3 {
+      font-size: 13px;
+      color: #aaa;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    .legend-item:hover {
+      background: #2a2a4e;
+      padding-left: 4px;
+    }
+
+    .legend-item.dimmed {
+      opacity: 0.35;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-label {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .legend-count {
+      color: #666;
+      font-size: 11px;
+    }
+
+    #stats {
+      padding: 10px 14px;
+      border-top: 1px solid #2a2a4e;
+      font-size: 11px;
+      color: #555;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="graph"></div>
+  <div id="sidebar">
+    <div id="search-wrap">
+      <input id="search" type="text" placeholder="Search nodes..." autocomplete="off">
+      <div id="search-results"></div>
+    </div>
+    <div id="info-panel">
+      <h3>Node Info</h3>
+      <div id="info-content"><span class="empty">Click a node to inspect it</span></div>
+    </div>
+    <div id="legend-wrap">
+      <h3>Communities</h3>
+      <div id="legend"></div>
+    </div>
+    <div id="stats">53 nodes &middot; 55 edges &middot; 16 communities</div>
+  </div>
+  <script>
+    const RAW_NODES = [{ "id": "app_py", "label": "app.py", "color": { "background": "#59A14F", "border": "#59A14F", "highlight": { "background": "#ffffff", "border": "#59A14F" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "app.py", "community": 4, "community_name": "App UI Functions", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py", "file_type": "code", "degree": 2 }, { "id": "app_recalculate_risk", "label": "recalculate_risk()", "color": { "background": "#59A14F", "border": "#59A14F", "highlight": { "background": "#ffffff", "border": "#59A14F" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "recalculate_risk()", "community": 4, "community_name": "App UI Functions", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py", "file_type": "code", "degree": 1 }, { "id": "app_highlight", "label": "highlight()", "color": { "background": "#59A14F", "border": "#59A14F", "highlight": { "background": "#ffffff", "border": "#59A14F" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "highlight()", "community": 4, "community_name": "App UI Functions", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\app.py", "file_type": "code", "degree": 1 }, { "id": "auth_py", "label": "auth.py", "color": { "background": "#9C755F", "border": "#9C755F", "highlight": { "background": "#ffffff", "border": "#9C755F" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "auth.py", "community": 8, "community_name": "Authentication", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\auth.py", "file_type": "code", "degree": 1 }, { "id": "auth_login", "label": "login()", "color": { "background": "#9C755F", "border": "#9C755F", "highlight": { "background": "#ffffff", "border": "#9C755F" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "login()", "community": 8, "community_name": "Authentication", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\auth.py", "file_type": "code", "degree": 1 }, { "id": "download_dataset_py", "label": "download_dataset.py", "color": { "background": "#76B7B2", "border": "#76B7B2", "highlight": { "background": "#ffffff", "border": "#76B7B2" } }, "size": 10.0, "font": { "size": 0, "color": "#ffffff" }, "title": "download_dataset.py", "community": 13, "community_name": "Data Download", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\download_dataset.py", "file_type": "code", "degree": 0 }, { "id": "explore_data_py", "label": "explore_data.py", "color": { "background": "#59A14F", "border": "#59A14F", "highlight": { "background": "#ffffff", "border": "#59A14F" } }, "size": 10.0, "font": { "size": 0, "color": "#ffffff" }, "title": "explore_data.py", "community": 14, "community_name": "Data Exploration", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\explore_data.py", "file_type": "code", "degree": 0 }, { "id": "realtime_system_py", "label": "realtime_system.py", "color": { "background": "#EDC948", "border": "#EDC948", "highlight": { "background": "#ffffff", "border": "#EDC948" } }, "size": 10.0, "font": { "size": 0, "color": "#ffffff" }, "title": "realtime_system.py", "community": 15, "community_name": "Realtime System", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\realtime_system.py", "file_type": "code", "degree": 0 }, { "id": "report_py", "label": "report.py", "color": { "background": "#BAB0AC", "border": "#BAB0AC", "highlight": { "background": "#ffffff", "border": "#BAB0AC" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "report.py", "community": 9, "community_name": "Report Generation", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\report.py", "file_type": "code", "degree": 1 }, { "id": "report_generate_report", "label": "generate_report()", "color": { "background": "#BAB0AC", "border": "#BAB0AC", "highlight": { "background": "#ffffff", "border": "#BAB0AC" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "generate_report()", "community": 9, "community_name": "Report Generation", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\report.py", "file_type": "code", "degree": 1 }, { "id": "simulator_py", "label": "simulator.py", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "simulator.py", "community": 10, "community_name": "Attack Simulator", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\simulator.py", "file_type": "code", "degree": 1 }, { "id": "simulator_simulate_attack", "label": "simulate_attack()", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "simulate_attack()", "community": 10, "community_name": "Attack Simulator", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\simulator.py", "file_type": "code", "degree": 1 }, { "id": "train_model_py", "label": "train_model.py", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "train_model.py", "community": 11, "community_name": "Alert System", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\train_model.py", "file_type": "code", "degree": 1 }, { "id": "train_model_generate_alert", "label": "generate_alert()", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "generate_alert()", "community": 11, "community_name": "Alert System", "source_file": "C:\\Users\\Kevin biju\\Desktop\\major project\\train_model.py", "file_type": "code", "degree": 1 }, { "id": "agents_md", "label": "AGENTS.md", "color": { "background": "#EDC948", "border": "#EDC948", "highlight": { "background": "#ffffff", "border": "#EDC948" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "AGENTS.md", "community": 5, "community_name": "Graphify Tool", "source_file": "AGENTS.md", "file_type": "document", "degree": 1 }, { "id": "graphify", "label": "Graphify Knowledge Graph Tool", "color": { "background": "#EDC948", "border": "#EDC948", "highlight": { "background": "#ffffff", "border": "#EDC948" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Graphify Knowledge Graph Tool", "community": 5, "community_name": "Graphify Tool", "source_file": "AGENTS.md", "file_type": "code", "degree": 2 }, { "id": "graphify_out", "label": "Graphify Output Directory", "color": { "background": "#EDC948", "border": "#EDC948", "highlight": { "background": "#ffffff", "border": "#EDC948" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Graphify Output Directory", "community": 5, "community_name": "Graphify Tool", "source_file": "AGENTS.md", "file_type": "code", "degree": 1 }, { "id": "license_txt", "label": "ExactData End User Agreement", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "ExactData End User Agreement", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/license.txt", "file_type": "document", "degree": 1 }, { "id": "exactdata_llc", "label": "ExactData LLC", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "ExactData LLC", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/license.txt", "file_type": "code", "degree": 2 }, { "id": "ddg_tool", "label": "ExactData Dynamic Data Generator (DDG)", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "ExactData Dynamic Data Generator (DDG)", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/license.txt", "file_type": "code", "degree": 2 }, { "id": "test_data_files", "label": "Test Data Files", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 20.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Test Data Files", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/license.txt", "file_type": "code", "degree": 4 }, { "id": "carnegie_mellon_university", "label": "Carnegie Mellon University", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Carnegie Mellon University", "community": 12, "community_name": "CMU SEI Agreement", "source_file": "data/license.txt", "file_type": "code", "degree": 1 }, { "id": "sei_agreement", "label": "SEI Agreement #12-00121-EXP-000", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "SEI Agreement #12-00121-EXP-000", "community": 12, "community_name": "CMU SEI Agreement", "source_file": "data/license.txt", "file_type": "code", "degree": 1 }, { "id": "readme_txt", "label": "Dataset Release 4 Documentation", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 40.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Dataset Release 4 Documentation", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "document", "degree": 12 }, { "id": "logon_csv", "label": "Logon Events Data", "color": { "background": "#FF9DA7", "border": "#FF9DA7", "highlight": { "background": "#ffffff", "border": "#FF9DA7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Logon Events Data", "community": 7, "community_name": "Logon Features", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "device_csv", "label": "Device Usage Data", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Device Usage Data", "community": 1, "community_name": "Device & File Features", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "http_csv", "label": "HTTP Browsing Data", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "HTTP Browsing Data", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 1 }, { "id": "email_csv", "label": "Email Communication Data", "color": { "background": "#B07AA1", "border": "#B07AA1", "highlight": { "background": "#ffffff", "border": "#B07AA1" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Email Communication Data", "community": 6, "community_name": "Email Features", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "file_csv", "label": "File Copy Events Data", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "File Copy Events Data", "community": 1, "community_name": "Device & File Features", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "psychometric_csv", "label": "Psychometric Scores Data", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Psychometric Scores Data", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "big_5_traits", "label": "Big Five Personality Traits", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Big Five Personality Traits", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "red_team_scenarios", "label": "Red Team Insider Threat Scenarios", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Red Team Insider Threat Scenarios", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 1 }, { "id": "insider_threats", "label": "Insider Threat Actors", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Insider Threat Actors", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 2 }, { "id": "anomaly_detection_features", "label": "Anomaly Detection Features", "color": { "background": "#4E79A7", "border": "#4E79A7", "highlight": { "background": "#ffffff", "border": "#4E79A7" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Anomaly Detection Features", "community": 0, "community_name": "ExactData Dataset", "source_file": "data/readme.txt", "file_type": "code", "degree": 1 }, { "id": "report_pdf", "label": "Insider Threat Detection Results Report", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 32.5, "font": { "size": 12, "color": "#ffffff" }, "title": "Insider Threat Detection Results Report", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "paper", "degree": 9 }, { "id": "lightgbm_model", "label": "LightGBM Model", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 20.0, "font": { "size": 12, "color": "#ffffff" }, "title": "LightGBM Model", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "code", "degree": 4 }, { "id": "random_forest_model", "label": "Random Forest Model", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 20.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Random Forest Model", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "code", "degree": 4 }, { "id": "auc_score", "label": "Area Under Curve Score", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Area Under Curve Score", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "code", "degree": 2 }, { "id": "accuracy_score", "label": "Accuracy Score", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Accuracy Score", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "code", "degree": 2 }, { "id": "high_risk_users", "label": "High Risk User Predictions", "color": { "background": "#E15759", "border": "#E15759", "highlight": { "background": "#ffffff", "border": "#E15759" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "High Risk User Predictions", "community": 2, "community_name": "ML Models & Evaluation", "source_file": "results/report.pdf", "file_type": "code", "degree": 1 }, { "id": "usb_usage", "label": "USB Device Usage Risk Indicator", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 17.5, "font": { "size": 12, "color": "#ffffff" }, "title": "USB Device Usage Risk Indicator", "community": 1, "community_name": "Device & File Features", "source_file": "results/report.pdf", "file_type": "code", "degree": 3 }, { "id": "email_behavior", "label": "Email Behavior Change Risk Indicator", "color": { "background": "#B07AA1", "border": "#B07AA1", "highlight": { "background": "#ffffff", "border": "#B07AA1" } }, "size": 17.5, "font": { "size": 12, "color": "#ffffff" }, "title": "Email Behavior Change Risk Indicator", "community": 6, "community_name": "Email Features", "source_file": "results/report.pdf", "file_type": "code", "degree": 3 }, { "id": "logon_anomaly", "label": "Logon Anomaly Risk Indicator", "color": { "background": "#FF9DA7", "border": "#FF9DA7", "highlight": { "background": "#ffffff", "border": "#FF9DA7" } }, "size": 17.5, "font": { "size": 12, "color": "#ffffff" }, "title": "Logon Anomaly Risk Indicator", "community": 7, "community_name": "Logon Features", "source_file": "results/report.pdf", "file_type": "code", "degree": 3 }, { "id": "risk_distribution_png", "label": "Risk Distribution Pie Chart", "color": { "background": "#76B7B2", "border": "#76B7B2", "highlight": { "background": "#ffffff", "border": "#76B7B2" } }, "size": 20.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Risk Distribution Pie Chart", "community": 3, "community_name": "Risk Distribution", "source_file": "results/risk_distribution.png", "file_type": "image", "degree": 4 }, { "id": "low_risk_category", "label": "Low Risk Category (75%)", "color": { "background": "#76B7B2", "border": "#76B7B2", "highlight": { "background": "#ffffff", "border": "#76B7B2" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Low Risk Category (75%)", "community": 3, "community_name": "Risk Distribution", "source_file": "results/risk_distribution.png", "file_type": "code", "degree": 1 }, { "id": "medium_risk_category", "label": "Medium Risk Category (18%)", "color": { "background": "#76B7B2", "border": "#76B7B2", "highlight": { "background": "#ffffff", "border": "#76B7B2" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "Medium Risk Category (18%)", "community": 3, "community_name": "Risk Distribution", "source_file": "results/risk_distribution.png", "file_type": "code", "degree": 1 }, { "id": "high_risk_category", "label": "High Risk Category (7%)", "color": { "background": "#76B7B2", "border": "#76B7B2", "highlight": { "background": "#ffffff", "border": "#76B7B2" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "High Risk Category (7%)", "community": 3, "community_name": "Risk Distribution", "source_file": "results/risk_distribution.png", "file_type": "code", "degree": 1 }, { "id": "shap_summary_png", "label": "SHAP Feature Importance Summary", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 27.5, "font": { "size": 12, "color": "#ffffff" }, "title": "SHAP Feature Importance Summary", "community": 1, "community_name": "Device & File Features", "source_file": "results/shap_summary.png", "file_type": "image", "degree": 7 }, { "id": "logon_hour_variability", "label": "Logon Hour Variability", "color": { "background": "#FF9DA7", "border": "#FF9DA7", "highlight": { "background": "#ffffff", "border": "#FF9DA7" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Logon Hour Variability", "community": 7, "community_name": "Logon Features", "source_file": "results/shap_summary.png", "file_type": "code", "degree": 2 }, { "id": "device_event_count", "label": "Device Event Count", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Device Event Count", "community": 1, "community_name": "Device & File Features", "source_file": "results/shap_summary.png", "file_type": "code", "degree": 2 }, { "id": "email_recipient_count", "label": "Email Recipient Count", "color": { "background": "#B07AA1", "border": "#B07AA1", "highlight": { "background": "#ffffff", "border": "#B07AA1" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "Email Recipient Count", "community": 6, "community_name": "Email Features", "source_file": "results/shap_summary.png", "file_type": "code", "degree": 2 }, { "id": "file_copy_frequency", "label": "File Copy Frequency", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 15.0, "font": { "size": 12, "color": "#ffffff" }, "title": "File Copy Frequency", "community": 1, "community_name": "Device & File Features", "source_file": "results/shap_summary.png", "file_type": "code", "degree": 2 }, { "id": "http_activity", "label": "HTTP Activity Feature", "color": { "background": "#F28E2B", "border": "#F28E2B", "highlight": { "background": "#ffffff", "border": "#F28E2B" } }, "size": 12.5, "font": { "size": 0, "color": "#ffffff" }, "title": "HTTP Activity Feature", "community": 1, "community_name": "Device & File Features", "source_file": "results/shap_summary.png", "file_type": "code", "degree": 1 }];
+    const RAW_EDGES = [{ "from": "app_py", "to": "app_recalculate_risk", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "app_py", "to": "app_highlight", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "auth_py", "to": "auth_login", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_py", "to": "report_generate_report", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "simulator_py", "to": "simulator_simulate_attack", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "train_model_py", "to": "train_model_generate_alert", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "agents_md", "to": "graphify", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "graphify", "to": "graphify_out", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "license_txt", "to": "test_data_files", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "exactdata_llc", "to": "ddg_tool", "label": "implements", "title": "implements [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "exactdata_llc", "to": "test_data_files", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "ddg_tool", "to": "readme_txt", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "test_data_files", "to": "readme_txt", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "test_data_files", "to": "report_pdf", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "carnegie_mellon_university", "to": "sei_agreement", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "logon_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "device_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "http_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "email_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "file_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "psychometric_csv", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "big_5_traits", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "insider_threats", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "anomaly_detection_features", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "readme_txt", "to": "report_pdf", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "logon_csv", "to": "logon_anomaly", "label": "shares_data_with", "title": "shares_data_with [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "device_csv", "to": "usb_usage", "label": "shares_data_with", "title": "shares_data_with [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "email_csv", "to": "email_behavior", "label": "shares_data_with", "title": "shares_data_with [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "file_csv", "to": "file_copy_frequency", "label": "semantically_similar_to", "title": "semantically_similar_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "psychometric_csv", "to": "big_5_traits", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "red_team_scenarios", "to": "insider_threats", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "lightgbm_model", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "random_forest_model", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "high_risk_users", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "usb_usage", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "email_behavior", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "logon_anomaly", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "report_pdf", "to": "risk_distribution_png", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "lightgbm_model", "to": "auc_score", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "lightgbm_model", "to": "accuracy_score", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "lightgbm_model", "to": "shap_summary_png", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "random_forest_model", "to": "auc_score", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "random_forest_model", "to": "accuracy_score", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "random_forest_model", "to": "shap_summary_png", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "usb_usage", "to": "device_event_count", "label": "semantically_similar_to", "title": "semantically_similar_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "email_behavior", "to": "email_recipient_count", "label": "semantically_similar_to", "title": "semantically_similar_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "logon_anomaly", "to": "logon_hour_variability", "label": "semantically_similar_to", "title": "semantically_similar_to [INFERRED]", "dashes": true, "width": 1, "color": { "opacity": 0.35 }, "confidence": "INFERRED" }, { "from": "risk_distribution_png", "to": "low_risk_category", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "risk_distribution_png", "to": "medium_risk_category", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "risk_distribution_png", "to": "high_risk_category", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "shap_summary_png", "to": "logon_hour_variability", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "shap_summary_png", "to": "device_event_count", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "shap_summary_png", "to": "email_recipient_count", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "shap_summary_png", "to": "file_copy_frequency", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }, { "from": "shap_summary_png", "to": "http_activity", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": { "opacity": 0.7 }, "confidence": "EXTRACTED" }];
+    const LEGEND = [{ "cid": 0, "color": "#4E79A7", "label": "ExactData Dataset", "count": 11 }, { "cid": 1, "color": "#F28E2B", "label": "Device &amp; File Features", "count": 7 }, { "cid": 2, "color": "#E15759", "label": "ML Models &amp; Evaluation", "count": 6 }, { "cid": 3, "color": "#76B7B2", "label": "Risk Distribution", "count": 4 }, { "cid": 4, "color": "#59A14F", "label": "App UI Functions", "count": 3 }, { "cid": 5, "color": "#EDC948", "label": "Graphify Tool", "count": 3 }, { "cid": 6, "color": "#B07AA1", "label": "Email Features", "count": 3 }, { "cid": 7, "color": "#FF9DA7", "label": "Logon Features", "count": 3 }, { "cid": 8, "color": "#9C755F", "label": "Authentication", "count": 2 }, { "cid": 9, "color": "#BAB0AC", "label": "Report Generation", "count": 2 }, { "cid": 10, "color": "#4E79A7", "label": "Attack Simulator", "count": 2 }, { "cid": 11, "color": "#F28E2B", "label": "Alert System", "count": 2 }, { "cid": 12, "color": "#E15759", "label": "CMU SEI Agreement", "count": 2 }, { "cid": 13, "color": "#76B7B2", "label": "Data Download", "count": 1 }, { "cid": 14, "color": "#59A14F", "label": "Data Exploration", "count": 1 }, { "cid": 15, "color": "#EDC948", "label": "Realtime System", "count": 1 }];
+
+    // HTML-escape helper — prevents XSS when injecting graph data into innerHTML
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Build vis datasets
+    const nodesDS = new vis.DataSet(RAW_NODES.map(n => ({
+      id: n.id, label: n.label, color: n.color, size: n.size,
+      font: n.font, title: n.title,
+      _community: n.community, _community_name: n.community_name,
+      _source_file: n.source_file, _file_type: n.file_type, _degree: n.degree,
+    })));
+
+    const edgesDS = new vis.DataSet(RAW_EDGES.map((e, i) => ({
+      id: i, from: e.from, to: e.to,
+      label: '',
+      title: e.title,
+      dashes: e.dashes,
+      width: e.width,
+      color: e.color,
+      arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+    })));
+
+    const container = document.getElementById('graph');
+    const network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
+      physics: {
+        enabled: true,
+        solver: 'forceAtlas2Based',
+        forceAtlas2Based: {
+          gravitationalConstant: -60,
+          centralGravity: 0.005,
+          springLength: 120,
+          springConstant: 0.08,
+          damping: 0.4,
+          avoidOverlap: 0.8,
+        },
+        stabilization: { iterations: 200, fit: true },
+      },
+      interaction: {
+        hover: true,
+        tooltipDelay: 100,
+        hideEdgesOnDrag: true,
+        navigationButtons: false,
+        keyboard: false,
+      },
+      nodes: { shape: 'dot', borderWidth: 1.5 },
+      edges: { smooth: { type: 'continuous', roundness: 0.2 }, selectionWidth: 3 },
+    });
+
+    network.once('stabilizationIterationsDone', () => {
+      network.setOptions({ physics: { enabled: false } });
+    });
+
+    function showInfo(nodeId) {
+      const n = nodesDS.get(nodeId);
+      if (!n) return;
+      const neighborIds = network.getConnectedNodes(nodeId);
+      const neighborItems = neighborIds.map(nid => {
+        const nb = nodesDS.get(nid);
+        const color = nb ? nb.color.background : '#555';
+        return `<span class="neighbor-link" style="border-left-color:${esc(color)}" onclick="focusNode(${JSON.stringify(nid)})">${esc(nb ? nb.label : nid)}</span>`;
+      }).join('');
+      document.getElementById('info-content').innerHTML = `
+    <div class="field"><b>${esc(n.label)}</b></div>
+    <div class="field">Type: ${esc(n._file_type || 'unknown')}</div>
+    <div class="field">Community: ${esc(n._community_name)}</div>
+    <div class="field">Source: ${esc(n._source_file || '-')}</div>
+    <div class="field">Degree: ${n._degree}</div>
+    ${neighborIds.length ? `<div class="field" style="margin-top:8px;color:#aaa;font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>` : ''}
+  `;
+    }
+
+    function focusNode(nodeId) {
+      network.focus(nodeId, { scale: 1.4, animation: true });
+      network.selectNodes([nodeId]);
+      showInfo(nodeId);
+    }
+
+    // Track hovered node — hover detection is more reliable than click params
+    let hoveredNodeId = null;
+    network.on('hoverNode', params => {
+      hoveredNodeId = params.node;
+      container.style.cursor = 'pointer';
+    });
+    network.on('blurNode', () => {
+      hoveredNodeId = null;
+      container.style.cursor = 'default';
+    });
+    container.addEventListener('click', () => {
+      if (hoveredNodeId !== null) {
+        showInfo(hoveredNodeId);
+        network.selectNodes([hoveredNodeId]);
+      }
+    });
+    network.on('click', params => {
+      if (params.nodes.length > 0) {
+        showInfo(params.nodes[0]);
+      } else if (hoveredNodeId === null) {
+        document.getElementById('info-content').innerHTML = '<span class="empty">Click a node to inspect it</span>';
+      }
+    });
+
+    const searchInput = document.getElementById('search');
+    const searchResults = document.getElementById('search-results');
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.toLowerCase().trim();
+      searchResults.innerHTML = '';
+      if (!q) { searchResults.style.display = 'none'; return; }
+      const matches = RAW_NODES.filter(n => n.label.toLowerCase().includes(q)).slice(0, 20);
+      if (!matches.length) { searchResults.style.display = 'none'; return; }
+      searchResults.style.display = 'block';
+      matches.forEach(n => {
+        const el = document.createElement('div');
+        el.className = 'search-item';
+        el.textContent = n.label;
+        el.style.borderLeft = `3px solid ${n.color.background}`;
+        el.style.paddingLeft = '8px';
+        el.onclick = () => {
+          network.focus(n.id, { scale: 1.5, animation: true });
+          network.selectNodes([n.id]);
+          showInfo(n.id);
+          searchResults.style.display = 'none';
+          searchInput.value = '';
+        };
+        searchResults.appendChild(el);
+      });
+    });
+    document.addEventListener('click', e => {
+      if (!searchResults.contains(e.target) && e.target !== searchInput)
+        searchResults.style.display = 'none';
+    });
+
+    const hiddenCommunities = new Set();
+    const legendEl = document.getElementById('legend');
+    LEGEND.forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
+    <span class="legend-label">${c.label}</span>
+    <span class="legend-count">${c.count}</span>`;
+      item.onclick = () => {
+        if (hiddenCommunities.has(c.cid)) {
+          hiddenCommunities.delete(c.cid);
+          item.classList.remove('dimmed');
+        } else {
+          hiddenCommunities.add(c.cid);
+          item.classList.add('dimmed');
+        }
+        const updates = RAW_NODES
+          .filter(n => n.community === c.cid)
+          .map(n => ({ id: n.id, hidden: hiddenCommunities.has(c.cid) }));
+        nodesDS.update(updates);
+      };
+      legendEl.appendChild(item);
+    });
+  </script>
+  <script>
+    // Render hyperedges as shaded regions
+    const hyperedges = [{ "id": "exactdata_dataset_components", "label": "ExactData Dataset Components", "nodes": ["license_txt", "readme_txt", "logon_csv", "device_csv", "http_csv", "email_csv", "file_csv", "psychometric_csv"], "relation": "form", "confidence": "EXTRACTED", "confidence_score": 1.0 }, { "id": "insider_threat_analysis_pipeline", "label": "Insider Threat Detection Analysis Pipeline", "nodes": ["test_data_files", "anomaly_detection_features", "insider_threats", "red_team_scenarios", "lightgbm_model", "random_forest_model", "auc_score", "high_risk_users"], "relation": "participate_in", "confidence": "INFERRED", "confidence_score": 0.75 }, { "id": "risk_level_categories", "label": "User Risk Level Categories", "nodes": ["low_risk_category", "medium_risk_category", "high_risk_category", "risk_distribution_png"], "relation": "form", "confidence": "EXTRACTED", "confidence_score": 1.0 }, { "id": "top_risk_prediction_features", "label": "Top Risk Prediction Features", "nodes": ["logon_hour_variability", "device_event_count", "email_recipient_count", "file_copy_frequency", "http_activity", "shap_summary_png"], "relation": "form", "confidence": "EXTRACTED", "confidence_score": 1.0 }, { "id": "model_evaluation_metrics", "label": "Model Evaluation Metrics", "nodes": ["lightgbm_model", "random_forest_model", "auc_score", "accuracy_score", "report_pdf"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0 }];
+    // afterDrawing passes ctx already transformed to network coordinate space.
+    // Draw node positions raw — no manual pan/zoom/DPR math needed.
+    network.on('afterDrawing', function (ctx) {
+      hyperedges.forEach(h => {
+        const positions = h.nodes
+          .map(nid => network.getPositions([nid])[nid])
+          .filter(p => p !== undefined);
+        if (positions.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#6366f1';
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Centroid and expanded hull in network coordinates
+        const cx = positions.reduce((s, p) => s + p.x, 0) / positions.length;
+        const cy = positions.reduce((s, p) => s + p.y, 0) / positions.length;
+        const expanded = positions.map(p => ({
+          x: cx + (p.x - cx) * 1.15,
+          y: cy + (p.y - cy) * 1.15
+        }));
+        ctx.moveTo(expanded[0].x, expanded[0].y);
+        expanded.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        // Label
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.label, cx, cy - 5);
+        ctx.restore();
+      });
+    });
+  </script>
+</body>
+
+</html>
