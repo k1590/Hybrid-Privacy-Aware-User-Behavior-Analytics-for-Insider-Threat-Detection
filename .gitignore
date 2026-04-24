@@ -5,3 +5,7 @@ results/
 *.pyc
 .env
 *.egg-info/
+.graphify-out/
+.opencode/
+major\ project\ research\ papers/
+.streamlit/

@@ -1,0 +1,9 @@
+streamlit==1.51.0
+pandas==2.3.3
+plotly==6.3.1
+scikit-learn==1.7.2
+shap==0.51.0
+reportlab==4.4.10
+kagglehub==1.0.0
+matplotlib==3.10.8
+numpy==2.3.4
