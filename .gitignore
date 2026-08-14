@@ -8,4 +8,8 @@ results/
 .graphify-out/
 .opencode/
 major\ project\ research\ papers/
-.streamlit/
+.graphify_ast.json
+.graphify_detect.json
+.graphify_python
+.graphify_uncached.txt
+_graphify_ast.py

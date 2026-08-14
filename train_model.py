@@ -2,10 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import shap
-
-# ======================
 # LOAD DATA
-# ======================
 df = pd.read_csv("data/final_features.csv")
 
 # FIX: ensure user column exists
@@ -19,9 +16,7 @@ df['user'] = df['user'].astype(str)
 
 print(df.head())
 
-# ======================
 # LOAD USER PROFILES
-# ======================
 print("\nLoading user profiles...")
 from user_profiles import load_profiles, ProfileStore
 
@@ -32,9 +27,7 @@ feature_cols = df.select_dtypes(include=['number']).columns.tolist()
 exclude_cols = ['user', 'label', 'risk_score', 'anomaly', 'final_risk', 'time']
 feature_cols = [c for c in feature_cols if c not in exclude_cols]
 
-# ======================
 # RISK SCORE (Global)
-# ======================
 df['risk_score'] = (
     df['after_hours_ratio'] * 2 +
     df['high_activity'] * 2 +
@@ -44,15 +37,11 @@ df['risk_score'] = (
 
 df['label'] = df['risk_score'].apply(lambda x: 1 if x > 2 else 0)
 
-# ======================
 # MODEL DATA
-# ======================
 X = df.drop(columns=['user', 'label', 'risk_score'])
 y = df['label']
 
-# ======================
 # TRAIN MODEL
-# ======================
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report
