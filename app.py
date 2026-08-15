@@ -36,15 +36,17 @@ SOC_TABLE_CSS = """
     border: 1px solid #1e3a5f;
     box-shadow: 0 4px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(59,130,246,0.1);
     margin-bottom: 1rem;
+    background-color: #0d1b2e;
 }
 .soc-table-wrapper::-webkit-scrollbar { width: 6px; height: 6px; }
 .soc-table-wrapper::-webkit-scrollbar-track { background: #071524; }
 .soc-table-wrapper::-webkit-scrollbar-thumb { background: #1e40af; border-radius: 3px; }
 .soc-table-wrapper::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
 
-.soc-table {
+.soc-table.soc-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
     font-size: 12px;
     background-color: #0d1b2e;
@@ -625,7 +627,7 @@ with tab2:
                         elif status == "elevated":
                             row_bg = "#422006"; txt = "#fdba74"; icon = "🟡"
                         else:
-                            row_bg = "transparent"; txt = "#6b7280"; icon = "🟢"
+                            row_bg = "#0d1b2e"; txt = "#6b7280"; icon = "🟢"
 
                         arrow     = "▲" if current > avg else ("▼" if current < avg else "─")
                         arr_color = "#ef4444" if current > avg else ("#60a5fa" if current < avg else "#475569")
