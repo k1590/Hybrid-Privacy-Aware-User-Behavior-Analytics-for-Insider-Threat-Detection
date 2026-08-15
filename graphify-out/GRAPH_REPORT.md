@@ -1,46 +1,60 @@
-# Graph Report - .  (2026-04-24)
+# Graph Report - major project  (2026-08-15)
 
 ## Corpus Check
-- Corpus is ~5,230 words - fits in a single context window. You may not need a graph.
+- 13 files · ~147,200 words
+- Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 53 nodes · 55 edges · 8 communities detected
-- Extraction: 78% EXTRACTED · 22% INFERRED · 0% AMBIGUOUS · INFERRED: 12 edges (avg confidence: 0.76)
+- 166 nodes · 231 edges · 21 communities detected
+- Extraction: 75% EXTRACTED · 25% INFERRED · 0% AMBIGUOUS · INFERRED: 58 edges (avg confidence: 0.72)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- [[_COMMUNITY_ExactData Dataset|ExactData Dataset]]
-- [[_COMMUNITY_Device & File Features|Device & File Features]]
-- [[_COMMUNITY_ML Models & Evaluation|ML Models & Evaluation]]
-- [[_COMMUNITY_Risk Distribution|Risk Distribution]]
-- [[_COMMUNITY_Graphify Tool|Graphify Tool]]
-- [[_COMMUNITY_Email Features|Email Features]]
-- [[_COMMUNITY_Logon Features|Logon Features]]
-- [[_COMMUNITY_CMU SEI Agreement|CMU SEI Agreement]]
+- [[_COMMUNITY_Community 0|Community 0]]
+- [[_COMMUNITY_Community 1|Community 1]]
+- [[_COMMUNITY_Community 2|Community 2]]
+- [[_COMMUNITY_Community 3|Community 3]]
+- [[_COMMUNITY_Community 4|Community 4]]
+- [[_COMMUNITY_Community 5|Community 5]]
+- [[_COMMUNITY_Community 6|Community 6]]
+- [[_COMMUNITY_Community 7|Community 7]]
+- [[_COMMUNITY_Community 8|Community 8]]
+- [[_COMMUNITY_Community 12|Community 12]]
+- [[_COMMUNITY_Community 13|Community 13]]
+- [[_COMMUNITY_Community 14|Community 14]]
+- [[_COMMUNITY_Community 15|Community 15]]
+- [[_COMMUNITY_Community 16|Community 16]]
+- [[_COMMUNITY_Community 17|Community 17]]
+- [[_COMMUNITY_Community 18|Community 18]]
+- [[_COMMUNITY_Community 19|Community 19]]
+- [[_COMMUNITY_Community 20|Community 20]]
+- [[_COMMUNITY_Community 21|Community 21]]
+- [[_COMMUNITY_Community 23|Community 23]]
+- [[_COMMUNITY_Community 24|Community 24]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `Dataset Release 4 Documentation` - 12 edges
-2. `Insider Threat Detection Results Report` - 9 edges
-3. `SHAP Feature Importance Summary` - 7 edges
-4. `Test Data Files` - 4 edges
-5. `LightGBM Model` - 4 edges
-6. `Random Forest Model` - 4 edges
-7. `Risk Distribution Pie Chart` - 4 edges
-8. `USB Device Usage Risk Indicator` - 3 edges
-9. `Email Behavior Change Risk Indicator` - 3 edges
-10. `Logon Anomaly Risk Indicator` - 3 edges
+1. `ProfileStore` - 31 edges
+2. `main()` - 14 edges
+3. `main()` - 12 edges
+4. `process_chunk()` - 9 edges
+5. `UserProfile` - 9 edges
+6. `main()` - 8 edges
+7. `main()` - 7 edges
+8. `build_temporal_profiles()` - 7 edges
+9. `recompute_risk()` - 6 edges
+10. `compute_evidence()` - 5 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `File Copy Frequency` --semantically_similar_to--> `File Copy Events Data`  [INFERRED] [semantically similar]
-  results/shap_summary.png → data/readme.txt
-- `Test Data Files` --conceptually_related_to--> `Insider Threat Detection Results Report`  [INFERRED]
-  data/license.txt → results/report.pdf
-- `Dataset Release 4 Documentation` --conceptually_related_to--> `Insider Threat Detection Results Report`  [INFERRED]
-  data/readme.txt → results/report.pdf
-- `Logon Events Data` --shares_data_with--> `Logon Anomaly Risk Indicator`  [INFERRED]
-  data/readme.txt → results/report.pdf
-- `Device Usage Data` --shares_data_with--> `USB Device Usage Risk Indicator`  [INFERRED]
-  data/readme.txt → results/report.pdf
+- `evaluate_hybrid.py  Honest, independent evaluation of the project's hybrid risk` --uses--> `ProfileStore`  [INFERRED]
+  evaluate_hybrid.py → user_profiles.py
+- `Load features with real user IDs.` --uses--> `ProfileStore`  [INFERRED]
+  evaluate_hybrid.py → user_profiles.py
+- `Dataset-wide mean logon events per day (from the daily table).` --uses--> `ProfileStore`  [INFERRED]
+  realtime_system.py → user_profiles.py
+- `Process a chunk of raw logon events using the shared profile engine.      scale` --uses--> `ProfileStore`  [INFERRED]
+  realtime_system.py → user_profiles.py
+- `Run the simulated streaming loop over logon.csv.      logon.csv is sorted by USE` --uses--> `ProfileStore`  [INFERRED]
+  realtime_system.py → user_profiles.py
 
 ## Hyperedges (group relationships)
 - **ExactData Dataset Components** — license_txt, readme_txt, logon_csv, device_csv, http_csv, email_csv, file_csv, psychometric_csv [EXTRACTED 1.00]
@@ -51,60 +65,132 @@
 
 ## Communities
 
-### Community 0 - "ExactData Dataset"
+### Community 0 - "Community 0"
+Cohesion: 0.09
+Nodes (31): load_features(), main(), precision_at_k(), evaluate_hybrid.py  Honest, independent evaluation of the project's hybrid risk, Load features with real user IDs., recall_at_k(), build_rule_label(), calculate_drift_score() (+23 more)
+
+### Community 1 - "Community 1"
+Cohesion: 0.11
+Nodes (21): Quick test with sample data., Process a chunk of data with profile-based anomaly detection., Run real-time monitoring loop., get_attack_types_list(), get_severity_color(), _load_models(), _load_profile_store(), simulator.py  Insider-threat attack simulator. Attacks modify the RAW aggregate (+13 more)
+
+### Community 2 - "Community 2"
+Cohesion: 0.12
+Nodes (12): build_profiles_from_dataframe(), build_temporal_profiles(), from_dict(), Save profiles to storage., Build user profiles from a DataFrame., Add new data point and update baseline incrementally., Build temporal user baselines from the user x day activity table.      Concept (, Compute z-score for a feature based on user's own baseline. (+4 more)
+
+### Community 3 - "Community 3"
+Cohesion: 0.13
+Nodes (16): _events_per_day(), process_chunk(), quick_test(), realtime_system.py  Simulated streaming monitor.  IMPORTANT (research integrity), Run the simulated streaming loop over logon.csv.      logon.csv is sorted by USE, Quick test with sample data., Dataset-wide mean logon events per day (from the daily table)., Process a chunk of raw logon events using the shared profile engine.      scale (+8 more)
+
+### Community 4 - "Community 4"
+Cohesion: 0.12
+Nodes (14): build_baselines(), _cell_class(), get_user_vs_normal(), _inject_css_once(), load_daily_activity_cached(), load_hourly_logons_cached(), Render a DataFrame as a styled dark HTML table (bypasses iframe isolation)., Single risk path through the shared engine.      - If the frame already carrie (+6 more)
+
+### Community 5 - "Community 5"
 Cohesion: 0.22
-Nodes (11): Anomaly Detection Features, Big Five Personality Traits, ExactData Dynamic Data Generator (DDG), ExactData LLC, HTTP Browsing Data, Insider Threat Actors, ExactData End User Agreement, Psychometric Scores Data (+3 more)
+Nodes (13): compute_evidence(), load_device_connects(), load_emails_with_ext_flag(), load_file_copies(), load_logon(), main(), build_ground_truth.py  Independent ground-truth construction for the insider-thr, email.csv streamed once, with an 'ext_bytes' column (outgoing email     bytes to (+5 more)
 
-### Community 1 - "Device & File Features"
+### Community 6 - "Community 6"
 Cohesion: 0.29
-Nodes (7): Device Usage Data, Device Event Count, File Copy Frequency, File Copy Events Data, HTTP Activity Feature, SHAP Feature Importance Summary, USB Device Usage Risk Indicator
+Nodes (10): build_daily_activity(), build_features(), load_device(), load_emails(), load_file_copies(), load_logon(), main(), explore_data.py  Authoritative feature-generation pipeline (research/production (+2 more)
 
-### Community 2 - "ML Models & Evaluation"
-Cohesion: 0.47
-Nodes (6): Accuracy Score, Area Under Curve Score, High Risk User Predictions, LightGBM Model, Random Forest Model, Insider Threat Detection Results Report
-
-### Community 3 - "Risk Distribution"
+### Community 7 - "Community 7"
 Cohesion: 0.5
-Nodes (4): High Risk Category (7%), Low Risk Category (75%), Medium Risk Category (18%), Risk Distribution Pie Chart
+Nodes (3): generate_report(), report.py -- SOC PDF report built from the REAL pipeline output (results/final_o, Build results/report.pdf from the engine output frame.
 
-### Community 5 - "Graphify Tool"
+### Community 8 - "Community 8"
 Cohesion: 0.67
-Nodes (2): Graphify Knowledge Graph Tool, Graphify Output Directory
+Nodes (3): Dataset Release 4 Documentation, Insider Threat Detection Results Report, Risk Distribution Pie Chart
 
-### Community 6 - "Email Features"
-Cohesion: 0.67
-Nodes (3): Email Behavior Change Risk Indicator, Email Communication Data, Email Recipient Count
-
-### Community 7 - "Logon Features"
-Cohesion: 0.67
-Nodes (3): Logon Anomaly Risk Indicator, Logon Events Data, Logon Hour Variability
-
-### Community 12 - "CMU SEI Agreement"
+### Community 12 - "Community 12"
 Cohesion: 1.0
-Nodes (2): Carnegie Mellon University, SEI Agreement #12-00121-EXP-000
+Nodes (1): Render a DataFrame as a styled dark HTML table (bypasses iframe isolation).
+
+### Community 13 - "Community 13"
+Cohesion: 1.0
+Nodes (1): For each user: compute population stats using ALL OTHER users (leave-one-out).
+
+### Community 14 - "Community 14"
+Cohesion: 1.0
+Nodes (1): Compare this user's values against the rest-of-population baseline.     Z-score
+
+### Community 15 - "Community 15"
+Cohesion: 1.0
+Nodes (1): Replicate explore_data.py's feature pipeline on the FULL raw logs so     feature
+
+### Community 16 - "Community 16"
+Cohesion: 1.0
+Nodes (1): Load features with real user IDs; prefer the rebuilt dataset.
+
+### Community 17 - "Community 17"
+Cohesion: 1.0
+Nodes (1): Replicate train_model.py feature/label logic on the loaded df.
+
+### Community 18 - "Community 18"
+Cohesion: 1.0
+Nodes (1): Simulate an insider threat attack.          Args:         df: DataFrame with use
+
+### Community 19 - "Community 19"
+Cohesion: 1.0
+Nodes (1): Recalculate risk score after attack modifications.
+
+### Community 20 - "Community 20"
+Cohesion: 1.0
+Nodes (1): Return list of available attack types.
+
+### Community 21 - "Community 21"
+Cohesion: 1.0
+Nodes (1): Return color for severity level.
+
+### Community 23 - "Community 23"
+Cohesion: 1.0
+Nodes (1): ExactData End User Agreement
+
+### Community 24 - "Community 24"
+Cohesion: 1.0
+Nodes (1): SHAP Feature Importance Summary
 
 ## Knowledge Gaps
-- **12 isolated node(s):** `Graphify Output Directory`, `ExactData End User Agreement`, `Carnegie Mellon University`, `SEI Agreement #12-00121-EXP-000`, `HTTP Browsing Data` (+7 more)
+- **64 isolated node(s):** `Render a DataFrame as a styled dark HTML table (bypasses iframe isolation).`, `Single risk path through the shared engine.      - If the frame already carrie`, `For each user: compute population stats using ALL OTHER users (leave-one-out).`, `Compare this user's values against the rest-of-population baseline.     Z-score`, `user x day activity table produced by explore_data.py (real data).` (+59 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **Thin community `Graphify Tool`** (3 nodes): `AGENTS.md`, `Graphify Knowledge Graph Tool`, `Graphify Output Directory`
+- **Thin community `Community 12`** (1 nodes): `Render a DataFrame as a styled dark HTML table (bypasses iframe isolation).`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `CMU SEI Agreement`** (2 nodes): `Carnegie Mellon University`, `SEI Agreement #12-00121-EXP-000`
+- **Thin community `Community 13`** (1 nodes): `For each user: compute population stats using ALL OTHER users (leave-one-out).`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 14`** (1 nodes): `Compare this user's values against the rest-of-population baseline.     Z-score`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 15`** (1 nodes): `Replicate explore_data.py's feature pipeline on the FULL raw logs so     feature`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 16`** (1 nodes): `Load features with real user IDs; prefer the rebuilt dataset.`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 17`** (1 nodes): `Replicate train_model.py feature/label logic on the loaded df.`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 18`** (1 nodes): `Simulate an insider threat attack.          Args:         df: DataFrame with use`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 19`** (1 nodes): `Recalculate risk score after attack modifications.`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 20`** (1 nodes): `Return list of available attack types.`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 21`** (1 nodes): `Return color for severity level.`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 23`** (1 nodes): `ExactData End User Agreement`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 24`** (1 nodes): `SHAP Feature Importance Summary`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Insider Threat Detection Results Report` connect `ML Models & Evaluation` to `ExactData Dataset`, `Device & File Features`, `Risk Distribution`, `Email Features`, `Logon Features`?**
-  _High betweenness centrality (0.217) - this node is a cross-community bridge._
-- **Why does `Dataset Release 4 Documentation` connect `ExactData Dataset` to `Device & File Features`, `ML Models & Evaluation`, `Email Features`, `Logon Features`?**
-  _High betweenness centrality (0.195) - this node is a cross-community bridge._
-- **Why does `Risk Distribution Pie Chart` connect `Risk Distribution` to `ML Models & Evaluation`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `Dataset Release 4 Documentation` (e.g. with `ExactData Dynamic Data Generator (DDG)` and `Insider Threat Detection Results Report`) actually correct?**
-  _`Dataset Release 4 Documentation` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 2 inferred relationships involving `Insider Threat Detection Results Report` (e.g. with `Test Data Files` and `Dataset Release 4 Documentation`) actually correct?**
-  _`Insider Threat Detection Results Report` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 2 inferred relationships involving `SHAP Feature Importance Summary` (e.g. with `LightGBM Model` and `Random Forest Model`) actually correct?**
-  _`SHAP Feature Importance Summary` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Graphify Output Directory`, `ExactData End User Agreement`, `Carnegie Mellon University` to the rest of the system?**
-  _12 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `ProfileStore` connect `Community 1` to `Community 0`, `Community 2`, `Community 3`?**
+  _High betweenness centrality (0.255) - this node is a cross-community bridge._
+- **Why does `compute_evidence()` connect `Community 5` to `Community 2`, `Community 3`?**
+  _High betweenness centrality (0.119) - this node is a cross-community bridge._
+- **Why does `get_user_vs_normal()` connect `Community 4` to `Community 3`?**
+  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+- **Are the 19 inferred relationships involving `ProfileStore` (e.g. with `evaluate_hybrid.py  Honest, independent evaluation of the project's hybrid risk` and `Load features with real user IDs.`) actually correct?**
+  _`ProfileStore` has 19 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 10 inferred relationships involving `main()` (e.g. with `build_rule_label()` and `feature_matrix()`) actually correct?**
+  _`main()` has 10 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 11 inferred relationships involving `main()` (e.g. with `load_daily_activity()` and `build_rule_label()`) actually correct?**
+  _`main()` has 11 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 5 inferred relationships involving `process_chunk()` (e.g. with `.get()` and `recent_vs_baseline()`) actually correct?**
+  _`process_chunk()` has 5 INFERRED edges - model-reasoned connections that need verification._

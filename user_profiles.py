@@ -207,6 +207,76 @@ def load_profiles(storage_dir: str = "data") -> ProfileStore:
     return store
 
 
+TEMPORAL_FEATURES = [
+    "logons", "after_hours_logons", "unique_pcs",
+    "usb_connects", "file_copies", "emails", "email_bytes",
+]
+
+
+def build_temporal_profiles(daily, baseline_days=30, recent_days=7,
+                            feature_cols=None, store=None):
+    """Build temporal user baselines from the user x day activity table.
+
+    Concept (user's requirement 12):
+        user historical activity (30-day window) -> personal baseline
+        recent activity (last 7 days)             -> current observation
+        deviation from personal baseline          -> profile anomaly score
+
+    Each baseline feature stores {mean, std, count} of the user's DAILY rate
+    measured over the historical window (days older than `recent_days`, up to
+    `baseline_days` back). Confidence is driven by the number of historical
+    days, NOT by one aggregated row.
+
+    Returns a dict {user_id: UserProfile} with temporal baselines.
+    """
+    if store is None:
+        store = ProfileStore()
+    feature_cols = feature_cols or TEMPORAL_FEATURES
+
+    daily = daily.copy()
+    daily["user"] = daily["user"].astype(str)
+    for uid, group in daily.groupby("user"):
+        group = group.sort_values("date")
+        end = group["date"].max()
+        cutoff = end - pd.Timedelta(days=recent_days)
+        hist = group[group["date"] <= cutoff]
+        hist = hist[hist["date"] > end - pd.Timedelta(days=baseline_days)]
+        if len(hist) < 5:
+            continue
+        profile = store.get(uid)
+        profile.data_points = len(hist)
+        for col in feature_cols:
+            if col not in hist.columns:
+                continue
+            vals = hist[col].astype(float)
+            if vals.std() < 1e-9:
+                continue
+            profile.baseline_features[col] = {
+                "mean": float(vals.mean()),
+                "std": float(max(vals.std(), 0.001)),
+                "count": len(vals),
+            }
+    store.save()
+    return store
+
+
+def recent_vs_baseline(profile, recent_vals: dict, threshold: float = 2.0):
+    """Z-score of recent daily rates against the profile's historical
+    baseline. Returns (max_z, anomalies {feature: z})."""
+    max_z = 0.0
+    anomalies = {}
+    for col, value in recent_vals.items():
+        bf = profile.baseline_features.get(col)
+        if bf is None or bf["std"] <= 1e-9:
+            continue
+        z = (float(value) - bf["mean"]) / bf["std"]
+        if abs(z) > max_z:
+            max_z = abs(z)
+        if abs(z) > threshold:
+            anomalies[col] = round(z, 2)
+    return max_z, anomalies
+
+
 if __name__ == "__main__":
     # Quick test
     store = ProfileStore()

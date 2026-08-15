@@ -6,6 +6,7 @@ results/
 .env
 *.egg-info/
 .graphify-out/
+graphify-out/cache/
 .opencode/
 major\ project\ research\ papers/
 .graphify_ast.json

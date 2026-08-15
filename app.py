@@ -4,7 +4,8 @@ import time
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from simulator import simulate_attack, get_attack_types_list, get_severity_color
+from simulator import simulate_attack, get_attack_types_list, get_severity_color, recompute_risk
+from risk_engine import ENGINE_FEATURES
 from report import generate_report
 from auth import login
 import io
@@ -163,10 +164,30 @@ def apply_theme_css(theme):
 
 # ==================== RISK ENGINE ====================
 def recalculate_risk(df, threshold_high=0.8, threshold_med=0.5):
+    """Single risk path through the shared engine.
+
+    - If the frame already carries engine columns (hybrid_risk, ml_prob),
+      it is used AS IS (one consistent hybrid definition everywhere).
+    - If all 19 engine features are present, full inference runs through the
+      saved production scaler + models via simulator.recompute_risk.
+    - Otherwise (arbitrary uploads) a PROVISIONAL population-normalized
+      score is computed and clearly flagged with 'provisional=1' -- it is
+      NOT the production hybrid risk.
+    """
+    df = df.copy()
+    if "hybrid_risk" in df.columns and "ml_prob" in df.columns:
+        df["provisional"] = 0
+        return df
+    missing = [f for f in ENGINE_FEATURES if f not in df.columns]
+    if not missing:
+        df = recompute_risk(df)
+        df["provisional"] = 0
+        return df
+
     cols = [
-        'after_hours_ratio','login_count','unique_pcs',
-        'email_count','email_anomaly','total_logins',
-        'high_activity','multi_pc_flag','total_attachments'
+        'after_hours_ratio', 'login_count', 'unique_pcs',
+        'email_count', 'email_anomaly', 'total_logins',
+        'high_activity', 'multi_pc_flag', 'total_attachments'
     ]
     for col in cols:
         if col not in df.columns:
@@ -197,6 +218,12 @@ def recalculate_risk(df, threshold_high=0.8, threshold_med=0.5):
     anomaly_th   = df['total_logins'].quantile(0.85)
     df['anomaly'] = (df['total_logins'] > anomaly_th).astype(int)
     df['final_risk'] = (df['label'] + df['anomaly']).clip(0, 2)
+    df['hybrid_risk'] = df['risk_score']
+    df['provisional'] = 1
+    st.warning(
+        f"Uploaded CSV is missing {len(missing)} engine features "
+        f"({missing[:4]}...). Scores are PROVISIONAL population-normalized "
+        f"estimates, not the production hybrid risk.")
     return df
 
 
@@ -314,6 +341,40 @@ def get_user_vs_normal(user_id, df_row, baselines: dict, feature_cols: list) -> 
 # ==================== EXPORT ====================
 def export_to_csv(df):
     return df.to_csv(index=False).encode('utf-8')
+
+
+# ==================== REAL DATA LOADERS (cached) ====================
+@st.cache_data(show_spinner=False)
+def load_daily_activity_cached():
+    """user x day activity table produced by explore_data.py (real data)."""
+    try:
+        return pd.read_csv("results/user_daily_activity.csv",
+                           parse_dates=["date"])
+    except Exception:
+        return pd.DataFrame()
+
+
+@st.cache_data(show_spinner=False)
+def load_hourly_logons_cached():
+    """Real login counts per (hour, day-of-week) from logon.csv."""
+    try:
+        logon = pd.read_csv("data/logon.csv",
+                            usecols=["date"],
+                            parse_dates=["date"])
+        logon["hour"] = logon["date"].dt.hour
+        logon["dow"] = logon["date"].dt.dayofweek
+        agg = logon.groupby(["hour", "dow"]).size().rename("logons").reset_index()
+        return agg
+    except Exception:
+        return pd.DataFrame()
+
+
+@st.cache_data(show_spinner=False)
+def load_shap_importances_cached():
+    try:
+        return pd.read_csv("results/shap_importances.csv")
+    except Exception:
+        return pd.DataFrame()
 
 # ==================== LOGIN ====================
 if 'logged_in' not in st.session_state:
@@ -476,12 +537,23 @@ with tab1:
 
     st.divider()
     st.subheader("📅 Activity Timeline")
-    if not df_full.empty:
+    _daily = load_daily_activity_cached()
+    if not _daily.empty:
+        _daily_tl = _daily.groupby("date")["logons"].sum().reset_index()
+        fig_line = px.line(_daily_tl, x="date", y="logons",
+                           title="Login Activity Over Time (Real Data, "
+                                 "all users)")
+        fig_line.update_layout(**_pd)
+        st.plotly_chart(fig_line, use_container_width=True)
+    elif not df_full.empty:
         df_timeline = df_full.copy()
         if 'time' not in df_timeline.columns:
-            df_timeline['time'] = pd.date_range(start='2024-01-01', periods=len(df_timeline), freq='h')
+            df_timeline['time'] = pd.date_range(start='2024-01-01',
+                                                periods=len(df_timeline),
+                                                freq='h')
         fig_line = px.line(df_timeline, x="time", y="total_logins",
-                           title="Login Activity Over Time (All Data)")
+                           title="Login Activity Over Time (SYNTHETIC "
+                                 "timeline - no daily activity data)")
         fig_line.update_layout(**_pd)
         st.plotly_chart(fig_line, use_container_width=True)
 
@@ -599,6 +671,62 @@ with tab2:
             elif not baselines:
                 st.warning("Baseline not built yet — upload or reload your CSV data.")
 
+        st.markdown("### vs Your Historical Baseline (30d vs 7d)")
+        _daily_u = load_daily_activity_cached()
+        if not _daily_u.empty:
+            _du = _daily_u[_daily_u["user"].astype(str) == str(user_id)].copy()
+            if not _du.empty:
+                _du = _du.sort_values("date")
+                _end = _du["date"].max()
+                _hist = _du[_du["date"] <= _end - pd.Timedelta(days=7)]
+                _hist = _hist[_hist["date"] > _end - pd.Timedelta(days=37)]
+                _recent = _du[_du["date"] > _end - pd.Timedelta(days=7)]
+                _feats = ["logons", "after_hours_logons", "unique_pcs",
+                          "usb_connects", "file_copies", "emails",
+                          "email_bytes"]
+                _t_rows = []
+                if len(_hist) >= 5 and not _recent.empty:
+                    for _f in _feats:
+                        if _f not in _hist.columns:
+                            continue
+                        _m = _hist[_f].astype(float).mean()
+                        _s = max(_hist[_f].astype(float).std(), 0.001)
+                        _r = _recent[_f].astype(float).mean()
+                        _z = (_r - _m) / _s
+                        _cls = ("critical" if abs(_z) > 3 else
+                                "high" if abs(_z) > 2 else
+                                "elevated" if abs(_z) > 1 else "normal")
+                        _t_rows.append({
+                            "daily_feature": _f,
+                            "recent_7d_mean": round(_r, 2),
+                            "hist_30d_mean": round(_m, 2),
+                            "z_score": round(_z, 2),
+                            "status": _cls,
+                        })
+                    if _t_rows:
+                        _tdf = pd.DataFrame(_t_rows)
+                        _max_tz = _tdf["z_score"].abs().max()
+                        st.markdown(
+                            f"<div style='padding:8px 14px;border-left:4px "
+                            f"solid #3b82f6;background:rgba(0,0,0,0.25);"
+                            f"border-radius:6px;margin-bottom:10px;'>"
+                            f"<span style='color:#93c5fd;font-size:12px;'>"
+                            f"recent 7 days vs own 30-day baseline · "
+                            f"max |z| = {_max_tz:.2f}σ · from "
+                            f"user_daily_activity.csv (real data)</span>"
+                            f"</div>",
+                            unsafe_allow_html=True)
+                        render_soc_table(_tdf, height=300)
+                    else:
+                        st.info("Not enough historical days for this user.")
+                else:
+                    st.info("Not enough historical days for this user.")
+            else:
+                st.info("No daily activity for this user.")
+        else:
+            st.caption("(temporal view requires results/"
+                       "user_daily_activity.csv)")
+
         st.markdown("### Feature Breakdown")
         features  = ['after_hours_ratio', 'login_count', 'unique_pcs',
                      'email_count', 'total_logins', 'total_attachments']
@@ -617,10 +745,10 @@ with tab2:
     display_cols = [
         'user', 'after_hours', 'total_logins', 'after_hours_ratio', 'login_count',
         'high_activity', 'unique_pcs', 'multi_pc_flag', 'email_count', 'email_anomaly',
-        'avg_email_size', 'total_attachments', 'risk_score', 'label', 'ml_prob',
-        'global_anomaly', 'profile_anomaly', 'profile_confidence', 'ml_score',
-        'adaptive_profile_weight', 'hybrid_risk', 'final_risk', 'baseline_login',
-        'drift_score', 'drift_flag', 'alert'
+        'avg_email_size', 'total_attachments', 'file_copies_total',
+        'usb_connects_total', 'ext_email_bytes', 'risk_score', 'label', 'ml_prob',
+        'global_anomaly_score', 'profile_anomaly', 'profile_confidence',
+        'hybrid_risk', 'final_risk', 'drift_score', 'drift_flag', 'alert'
     ]
     _table_placeholder = st.empty()
     with _table_placeholder.container():
@@ -638,8 +766,21 @@ with tab3:
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Risk Heatmap (Hour × Day)")
-        if not _adf.empty and 'risk_score' in _adf.columns:
+        st.subheader("Login Heatmap (Hour × Day of Week)")
+        _hourly = load_hourly_logons_cached()
+        if not _hourly.empty:
+            heat_data = _hourly.pivot_table(
+                values="logons", index="hour", columns="dow", aggfunc="sum"
+            ).fillna(0)
+            heat_data.columns = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            fig_heat = px.imshow(heat_data,
+                                 title="Login Activity by Hour and Day "
+                                       "(Real Data)",
+                                 color_continuous_scale="RdYlGn_r")
+            fig_heat.update_layout(paper_bgcolor='rgba(0,0,0,0)',
+                                   font_color='#e2e8f0')
+            st.plotly_chart(fig_heat, use_container_width=True)
+        elif not _adf.empty and 'risk_score' in _adf.columns:
             df_heat = _adf.copy()
             n = len(df_heat)
             df_heat['hour'] = [i % 24 for i in range(n)]
@@ -647,32 +788,48 @@ with tab3:
             heat_data = df_heat.pivot_table(
                 values='risk_score', index='hour', columns='day', aggfunc='mean'
             ).fillna(0)
-            fig_heat = px.imshow(heat_data, title="Risk Score by Hour and Day",
+            fig_heat = px.imshow(heat_data,
+                                 title="Risk Score by Hour and Day "
+                                       "(SYNTHETIC - no hourly data)",
                                  color_continuous_scale="RdYlGn_r")
-            fig_heat.update_layout(paper_bgcolor='rgba(0,0,0,0)', font_color='#e2e8f0')
+            fig_heat.update_layout(paper_bgcolor='rgba(0,0,0,0)',
+                                   font_color='#e2e8f0')
             st.plotly_chart(fig_heat, use_container_width=True)
 
     with col2:
-        st.subheader("Feature Correlation")
+        st.subheader("Feature-Risk Correlation")
         if not _adf.empty:
             numeric_cols = _adf.select_dtypes(include=['number']).columns
             corr = _adf[numeric_cols].corr() if len(numeric_cols) > 1 else pd.DataFrame()
             if not corr.empty:
-                fig_corr = px.imshow(corr, title="Feature Correlation",
+                fig_corr = px.imshow(corr, title="Feature-Risk Correlation",
                                      color_continuous_scale="RdBu")
-                fig_corr.update_layout(paper_bgcolor='rgba(0,0,0,0)', font_color='#e2e8f0')
+                fig_corr.update_layout(paper_bgcolor='rgba(0,0,0,0)',
+                                       font_color='#e2e8f0')
                 st.plotly_chart(fig_corr, use_container_width=True)
 
     st.divider()
-    st.subheader("Feature Importance")
-    if not _adf.empty:
+    st.subheader("Random Forest Feature Importance (SHAP)")
+    _shap = load_shap_importances_cached()
+    if not _shap.empty:
+        _shap_sorted = _shap.sort_values("mean_abs_shap")
+        fig_imp = px.bar(_shap_sorted, x="mean_abs_shap", y="feature",
+                         title="Random Forest Feature Importance "
+                               "(SHAP, class 1)",
+                         orientation='h', color_discrete_sequence=["#3b82f6"])
+        fig_imp.update_layout(**_pd)
+        st.plotly_chart(fig_imp, use_container_width=True)
+    elif not _adf.empty:
         feature_cols = ['after_hours_ratio', 'login_count', 'unique_pcs',
                         'email_count', 'total_logins', 'total_attachments']
         available = [f for f in feature_cols if f in _adf.columns]
         if available:
             importance = _adf[available].corrwith(_adf['risk_score']).abs().sort_values(ascending=True)
-            fig_imp    = px.bar(importance, title="Feature Importance (Correlation with Risk)",
-                                orientation='h', color_discrete_sequence=["#3b82f6"])
+            fig_imp    = px.bar(importance,
+                                title="Feature-Risk Correlation (fallback "
+                                      "- SHAP file not found)",
+                                orientation='h',
+                                color_discrete_sequence=["#3b82f6"])
             fig_imp.update_layout(**_pd)
             st.plotly_chart(fig_imp, use_container_width=True)
 
