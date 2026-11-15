@@ -5,10 +5,19 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from simulator import simulate_attack, get_attack_types_list, get_severity_color, recompute_risk
-from risk_engine import ENGINE_FEATURES
+from risk_engine import (
+    ENGINE_FEATURES,
+    apply_profile_adjustments,
+    calculate_profile_anomaly,
+    calculate_shift_aware_profile_anomaly,
+    reconcile_alerts_with_history,
+    restore_profile_adjustments,
+)
+from user_profiles import ProfileStore, SHIFT_LABELS, SHIFT_PRESETS
 from report import generate_report
 from auth import login
 import io
+from datetime import time as clock_time
 
 # ==================== PAGE CONFIG ====================
 st.set_page_config(
@@ -23,8 +32,6 @@ DEFAULT_HIGH_THRESHOLD = 0.8
 DEFAULT_MED_THRESHOLD = 0.5
 
 # ==================== DARK TABLE RENDERER ====================
-# st.dataframe renders inside an iframe/shadow DOM — external CSS cannot reach it.
-# The fix: render tables as raw HTML via st.markdown, which IS in the main DOM.
 
 SOC_TABLE_CSS = """
 <style>
@@ -378,6 +385,403 @@ def load_shap_importances_cached():
     except Exception:
         return pd.DataFrame()
 
+
+@st.cache_data(show_spinner=False)
+def load_recent_logon_events_cached(days=7):
+    """Actual Logon events in the dataset's final N-day window."""
+    try:
+        logon = pd.read_csv(
+            "data/logon.csv",
+            usecols=["date", "user", "activity"],
+            parse_dates=["date"],
+        )
+        logon = logon[logon["activity"].astype(str) == "Logon"]
+        if logon.empty:
+            return pd.DataFrame(columns=["user", "date"])
+        end = logon["date"].max()
+        recent = logon[logon["date"] > end - pd.Timedelta(days=days)]
+        return recent[["user", "date"]].copy()
+    except Exception:
+        return pd.DataFrame(columns=["user", "date"])
+
+
+@st.cache_resource(show_spinner=False)
+def load_profile_store_cached():
+    store = ProfileStore("data")
+    store.load()
+    return store
+
+
+def _has_configured_profiles(store):
+    return any(getattr(profile, "has_configured_shift", lambda: False)()
+               for profile in store.profiles.values())
+
+
+def _profile_adjustments_for(store=None):
+    store = store or load_profile_store_cached()
+    if not _has_configured_profiles(store):
+        return pd.DataFrame()
+    daily = load_daily_activity_cached()
+    recent = load_recent_logon_events_cached()
+    if daily.empty or recent.empty:
+        return pd.DataFrame()
+    return calculate_shift_aware_profile_anomaly(
+        daily, store.profiles, recent, recent_days=7)
+
+
+def _restore_adjusted_profiles(df, store):
+    if df is None or df.empty or "profile_adjusted" not in df.columns:
+        return df
+    mask = df["profile_adjusted"].fillna(0).astype(int) == 1
+    if not mask.any():
+        return df
+    daily = load_daily_activity_cached()
+    if daily.empty:
+        return df
+    users = set(df.loc[mask, "user"].astype(str))
+    filtered = daily[daily["user"].astype(str).isin(users)]
+    if filtered.empty:
+        return df
+    generic = calculate_profile_anomaly(filtered, store.profiles)
+    return restore_profile_adjustments(df, generic)
+
+
+def refresh_profile_risk(df):
+    """Restore any prior shift adjustment, then apply current shifts.
+
+    Only the profile component is changed. ml_prob and global_anomaly_score
+    remain exactly as produced by the saved model/engine.
+    """
+    if df is None or df.empty:
+        return df
+    if "hybrid_risk" not in df.columns or "ml_prob" not in df.columns:
+        return df
+    if "provisional" in df.columns and (df["provisional"] == 1).any():
+        return df
+
+    previous_alerts = (
+        df["alert"].copy() if "alert" in df.columns else None)
+    store = load_profile_store_cached()
+    df = _restore_adjusted_profiles(df, store)
+    adjustments = _profile_adjustments_for(store)
+    df = apply_profile_adjustments(df, adjustments)
+    return reconcile_alerts_with_history(df, previous_alerts)
+
+
+@st.cache_resource(show_spinner=False)
+def load_explanation_assets_cached():
+    from explainability import build_explainer, load_assets
+    scaler, model = load_assets("results/models")
+    return scaler, model, build_explainer(model)
+
+
+def _format_feature_value(value):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if abs(value) >= 1000:
+        return f"{value:,.2f}"
+    if abs(value) >= 1:
+        return f"{value:,.3f}".rstrip("0").rstrip(".")
+    return f"{value:.5f}".rstrip("0").rstrip(".")
+
+
+def render_individual_shap(row, context=""):
+    """Render a genuine local SHAP explanation for one user row."""
+    st.markdown("#### Individual Model Explanation (SHAP)")
+    st.caption(
+        "Local class-1 SHAP for this user's actual feature row. This "
+        "explains the Random Forest ML component only; global mean |SHAP| "
+        "remains a separate model-level view."
+    )
+    try:
+        from explainability import explain_individual
+
+        scaler, model, explainer = load_explanation_assets_cached()
+        result = explain_individual(
+            model, scaler, row, explainer=explainer, top_k=8)
+    except Exception as exc:
+        st.warning(f"Individual SHAP explanation unavailable: {exc}")
+        return
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("ML probability (class 1)", f"{result['prediction']:.4f}")
+    c2.metric("SHAP base value", f"{result['base_value']:.4f}")
+    c3.metric("Contribution units", result["units"].replace("_", " ").title())
+
+    top = result["top_contributions"]
+    if top.empty:
+        st.caption(
+            f"No material individual SHAP contributions (|SHAP| < "
+            f"{result['min_abs_shap']:g}); the model decision is diffuse."
+        )
+        return
+
+    rows_html = []
+    for _, item in top.iterrows():
+        color = "#ef4444" if item["shap"] > 0 else "#60a5fa"
+        direction = ("increases" if item["shap"] > 0 else "decreases")
+        rows_html.append(
+            "<tr>"
+            f"<td>{item['label']}<br><span style='color:#475569;font-size:10px;'>"
+            f"{item['feature']}</span></td>"
+            f"<td style='text-align:right;'>{_format_feature_value(item['value'])}</td>"
+            f"<td style='text-align:right;color:{color};font-weight:700;'>"
+            f"{item['shap']:+.5f}</td>"
+            f"<td style='text-align:right;'>{item['abs_shap']:.5f}</td>"
+            f"<td style='color:{color};'>{direction} model risk</td>"
+            "</tr>"
+        )
+    _inject_css_once()
+    st.markdown(
+        '<div class="soc-table-wrapper" style="max-height:330px;">'
+        '<table class="soc-table" style="width:100%;">'
+        '<thead><tr><th>Feature</th><th style="text-align:right;">User Value</th>'
+        '<th style="text-align:right;">SHAP</th>'
+        '<th style="text-align:right;">|SHAP|</th><th>Direction</th></tr></thead>'
+        '<tbody>' + "".join(rows_html) + '</tbody></table></div>',
+        unsafe_allow_html=True,
+    )
+
+    plot_df = top.iloc[::-1]
+    fig_shap = px.bar(
+        plot_df, x="shap", y="label", orientation="h",
+        title="Individual SHAP Contributions (class 1)",
+        color="shap", color_continuous_scale=["#3b82f6", "#94a3b8", "#ef4444"],
+        labels={"shap": "SHAP contribution", "label": "Feature"},
+    )
+    fig_shap.update_layout(**_pd)
+    st.plotly_chart(
+        fig_shap, use_container_width=True,
+        key=f"individual_shap_{context}_{row.get('user', 'user')}",
+    )
+
+    st.markdown("**Generated from this user's signed SHAP contributions:**")
+    for _, item in top.head(5).iterrows():
+        st.markdown(
+            f"- **{item['label']}** = {_format_feature_value(item['value'])}: "
+            f"{item['direction']} by {item['abs_shap']:.5f} "
+            f"(SHAP {item['shap']:+.5f})."
+        )
+
+
+def render_rule_signals(row, full_df):
+    """Show existing rule thresholds separately from SHAP."""
+    signals = []
+    try:
+        after_hours_ratio = float(row.get("after_hours_ratio", 0) or 0)
+    except (TypeError, ValueError):
+        after_hours_ratio = 0.0
+    if after_hours_ratio > 0.5:
+        signals.append(f"After-hours ratio {after_hours_ratio:.2f} (> 0.50)")
+    if float(row.get("multi_pc_flag", 0) or 0) == 1:
+        signals.append(
+            f"Multiple-PC flag active ({int(float(row.get('unique_pcs', 0) or 0))} PCs)")
+    if float(row.get("email_anomaly", 0) or 0) == 1:
+        signals.append("Email anomaly flag active")
+    if float(row.get("high_activity", 0) or 0) == 1:
+        signals.append("High-activity flag active")
+    if not full_df.empty and "total_logins" in full_df.columns:
+        try:
+            cutoff = full_df["total_logins"].quantile(0.85)
+            if float(row.get("total_logins", 0) or 0) > cutoff:
+                signals.append(
+                    f"Total logins above 85th percentile ({cutoff:.2f})")
+        except (TypeError, ValueError):
+            pass
+    if signals:
+        for signal in signals:
+            st.markdown(f"- {signal}")
+    else:
+        st.caption("No configured rule-based signal is active for this user.")
+
+
+def render_profile_signals(row, profile):
+    """Profile/shift explanation, explicitly separate from model SHAP."""
+    st.markdown("#### Profile / Shift Signals (not model SHAP)")
+    if profile is None:
+        st.caption("No stored profile is available for this user.")
+        return
+    st.markdown(
+        f"- Profile status: **{profile.profile_status}** "
+        f"({profile.data_points} baseline days)"
+    )
+    if profile.has_configured_shift():
+        st.markdown(
+            f"- Configured shift: **{profile.shift_label()}** "
+            f"({profile.shift_start}-{profile.shift_end})")
+    else:
+        st.markdown(
+            "- Shift: **Not configured**; timing uses the generic "
+            "after-hours profile rule.")
+    try:
+        st.markdown(
+            f"- Profile anomaly: **{float(row.get('profile_anomaly', 0.0)):.4f}**"
+            + (" (shift-adjusted)" if int(row.get("profile_adjusted", 0) or 0) == 1
+               else " (generic/default)"))
+    except (TypeError, ValueError):
+        pass
+    shift_anomaly = row.get("shift_anomaly", None)
+    if pd.notna(shift_anomaly):
+        try:
+            st.markdown(
+                f"- Shift timing signal: **{float(shift_anomaly):.4f}** "
+                f"({int(row.get('shift_off_shift_logons', 0) or 0)} off-shift "
+                f"of {int(row.get('shift_recent_logons', 0) or 0)} recent "
+                "logons)")
+        except (TypeError, ValueError):
+            pass
+    st.caption(
+        "ML probability and global anomaly are unchanged by the shift; "
+        "the hybrid score reflects only the adjusted profile component."
+    )
+
+
+def _profile_shift_window_defaults(profile, shift_key):
+    if profile is not None and profile.shift_type == shift_key:
+        window = profile.get_shift_window()
+        if window:
+            return window
+    if shift_key in SHIFT_PRESETS:
+        start, end = SHIFT_PRESETS[shift_key]
+        return (clock_time.fromisoformat(start),
+                clock_time.fromisoformat(end))
+    return clock_time(9, 0), clock_time(17, 0)
+
+
+def render_profile_shift_panel(user_id, row):
+    """Profile status and minimal shift controls inside the existing Users tab."""
+    store = load_profile_store_cached()
+    profile = store.get(str(user_id))
+    flash = st.session_state.pop("_profile_shift_flash", None)
+    if flash:
+        st.success(flash)
+
+    st.markdown("### Profile & Shift")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Profile Status", profile.profile_status)
+    c2.metric("Baseline Days", profile.data_points)
+    c3.metric("Profile Confidence", f"{profile.get_confidence():.2f}")
+    c4.metric("Shift", profile.shift_label().replace(" shift", ""))
+
+    baseline_names = sorted(profile.baseline_features)
+    st.caption(
+        "Observed baselines: " + (", ".join(baseline_names) if baseline_names
+                                   else "none available"))
+    if profile.typical_hours:
+        hours = ", ".join(f"{int(hour):02d}:00" for hour in profile.typical_hours)
+        st.caption(f"Typical login hours from real events: {hours}")
+    if profile.typical_pcs:
+        st.caption("Typical PCs: " + ", ".join(profile.typical_pcs[:5]))
+
+    shift_keys = ["unconfigured", "day", "evening", "night", "custom"]
+    current_key = profile.shift_type if profile.shift_type in shift_keys \
+        else "unconfigured"
+    selected_key = st.selectbox(
+        "Authorized shift",
+        options=shift_keys,
+        index=shift_keys.index(current_key),
+        format_func=lambda key: SHIFT_LABELS.get(key, key),
+        key=f"profile_shift_type_{user_id}",
+    )
+
+    start_time = end_time = None
+    if selected_key != "unconfigured":
+        default_start, default_end = _profile_shift_window_defaults(
+            profile, selected_key)
+        time_col1, time_col2 = st.columns(2)
+        start_time = time_col1.time_input(
+            "Shift start",
+            value=default_start,
+            key=f"profile_shift_start_{user_id}_{selected_key}",
+        )
+        end_time = time_col2.time_input(
+            "Shift end",
+            value=default_end,
+            key=f"profile_shift_end_{user_id}_{selected_key}",
+        )
+        st.caption(
+            "Times are validated in local dataset time. Cross-midnight "
+            "shifts are supported; presets are editable defaults, not "
+            "source-data claims."
+        )
+
+    button_col1, button_col2 = st.columns([1, 3])
+    save_clicked = button_col1.button(
+        "Save Shift", key=f"profile_shift_save_{user_id}")
+    if save_clicked:
+        try:
+            if selected_key == "unconfigured":
+                profile.clear_shift()
+            else:
+                profile.set_shift(selected_key, start_time, end_time)
+            store.save()
+            st.session_state["_profile_shift_flash"] = (
+                f"Shift saved for {user_id}: {profile.shift_label()}.")
+            st.session_state.df = refresh_profile_risk(st.session_state.get("df"))
+            st.rerun()
+        except (TypeError, ValueError) as exc:
+            st.error(f"Shift not saved: {exc}")
+
+    if profile.has_configured_shift() and button_col2.button(
+            "Clear Shift", key=f"profile_shift_clear_{user_id}"):
+        profile.clear_shift()
+        store.save()
+        st.session_state["_profile_shift_flash"] = (
+            f"Shift cleared for {user_id}; the generic profile timing "
+            "rule is active again.")
+        st.session_state.df = refresh_profile_risk(st.session_state.get("df"))
+        st.rerun()
+
+    st.caption(
+        "A shift update adjusts only the profile timing component. It does "
+        "not reset the Random Forest score, global anomaly, other profile "
+        "features, or unrelated alerts."
+    )
+
+    if profile.has_configured_shift():
+        adjustments = _profile_adjustments_for(store)
+        adj_row = None
+        if not adjustments.empty:
+            match = adjustments[adjustments["user"].astype(str) == str(user_id)]
+            if not match.empty:
+                adj_row = match.iloc[0]
+        if adj_row is not None and int(adj_row.get("profile_adjusted", 0)) == 1:
+            st.markdown(
+                f"**Shift-aware profile timing:** "
+                f"{int(adj_row['shift_off_shift_logons'])} off-shift of "
+                f"{int(adj_row['shift_recent_logons'])} recent logons; "
+                f"shift signal={float(adj_row['shift_anomaly']):.4f}; "
+                f"non-timing profile={float(adj_row['profile_anomaly_base']):.4f}."
+            )
+        else:
+            st.warning(
+                "Shift timing could not be applied safely: recent logon "
+                "events or a usable non-timing baseline are missing. The "
+                "existing profile score was left unchanged."
+            )
+        try:
+            st.caption(
+                "Unchanged model scores for this user: "
+                f"ML probability={float(row.get('ml_prob', 0.0)):.4f}, "
+                f"global anomaly={float(row.get('global_anomaly_score', 0.0)):.4f}. "
+                f"Hybrid risk={float(row.get('hybrid_risk', 0.0)):.4f}, "
+                f"final risk={int(row.get('final_risk', 0))}."
+            )
+        except (TypeError, ValueError):
+            pass
+
+    if row.get("alert_preserved", 0) == 1:
+        st.caption(
+            f"Current alert is {row.get('alert', 'Normal')}, derived from "
+            "the latest adjusted final risk. Earlier higher alert "
+            f"{row.get('historical_alert', 'HIGH RISK')} is retained in "
+            "historical_alert for audit and no longer overrides the current "
+            "risk."
+        )
+
+
 # ==================== LOGIN ====================
 if 'logged_in' not in st.session_state:
     st.session_state.logged_in = False
@@ -397,6 +801,7 @@ with st.sidebar:
         try:
             df_loaded = pd.read_csv(uploaded_file)
             df_loaded = recalculate_risk(df_loaded, DEFAULT_HIGH_THRESHOLD, DEFAULT_MED_THRESHOLD)
+            df_loaded = refresh_profile_risk(df_loaded)
             st.session_state.df = df_loaded
             # Force baseline rebuild
             st.session_state.pop('_baseline_hash', None)
@@ -445,8 +850,9 @@ if 'df' not in st.session_state:
     try:
         df_init = pd.read_csv("results/final_output.csv")
         df_init = recalculate_risk(df_init, high_threshold, med_threshold)
+        df_init = refresh_profile_risk(df_init)
         st.session_state.df = df_init
-    except:
+    except Exception:
         st.session_state.df = pd.DataFrame()
 
 # Build / refresh baselines whenever data changes
@@ -729,6 +1135,12 @@ with tab2:
             st.caption("(temporal view requires results/"
                        "user_daily_activity.csv)")
 
+        if user_data.empty:
+            st.info("No user data available for this selection.")
+        else:
+            _selected_row = user_data.iloc[0]
+            render_profile_shift_panel(user_id, _selected_row)
+
         st.markdown("### Feature Breakdown")
         features  = ['after_hours_ratio', 'login_count', 'unique_pcs',
                      'email_count', 'total_logins', 'total_attachments']
@@ -738,6 +1150,9 @@ with tab2:
                              color_discrete_sequence=["#3b82f6"])
             fig_bar.update_layout(**_pd)
             st.plotly_chart(fig_bar, use_container_width=True)
+
+        if not user_data.empty:
+            render_individual_shap(user_data.iloc[0], context="users")
     else:
         st.info("No users found. Upload data to analyze.")
 
@@ -749,8 +1164,9 @@ with tab2:
         'high_activity', 'unique_pcs', 'multi_pc_flag', 'email_count', 'email_anomaly',
         'avg_email_size', 'total_attachments', 'file_copies_total',
         'usb_connects_total', 'ext_email_bytes', 'risk_score', 'label', 'ml_prob',
-        'global_anomaly_score', 'profile_anomaly', 'profile_confidence',
-        'hybrid_risk', 'final_risk', 'drift_score', 'drift_flag', 'alert'
+        'global_anomaly_score', 'profile_anomaly', 'profile_adjusted',
+        'shift_anomaly', 'profile_confidence', 'hybrid_risk', 'final_risk',
+        'drift_score', 'drift_flag', 'alert'
     ]
     _table_placeholder = st.empty()
     with _table_placeholder.container():
@@ -821,6 +1237,10 @@ with tab3:
                          orientation='h', color_discrete_sequence=["#3b82f6"])
         fig_imp.update_layout(**_pd)
         st.plotly_chart(fig_imp, use_container_width=True)
+        st.caption(
+            "Global model-level view: mean absolute class-1 SHAP across "
+            "training users. This is not an individual user's explanation."
+        )
     elif not _adf.empty:
         feature_cols = ['after_hours_ratio', 'login_count', 'unique_pcs',
                         'email_count', 'total_logins', 'total_attachments']
@@ -842,18 +1262,22 @@ with tab4:
     high_risk_users = df_sorted[df_sorted.final_risk >= 2]
 
     if not high_risk_users.empty:
+        _profile_store = load_profile_store_cached()
         for _, user in high_risk_users.head(5).iterrows():
             with st.expander(f"User: {user['user']} (Risk: {user['final_risk']})"):
-                reasons = []
-                if user.get('after_hours_ratio', 0) > 0.5: reasons.append("High after-hours activity")
-                if user.get('multi_pc_flag', 0) == 1:      reasons.append("Multiple PC access")
-                if user.get('email_anomaly', 0) == 1:      reasons.append("Unusual email pattern")
-                if user.get('high_activity', 0) == 1:      reasons.append("High login activity")
-                if 'total_logins' in user.index and 'total_logins' in df.columns:
-                    if user.get('total_logins', 0) > df['total_logins'].quantile(0.85):
-                        reasons.append("Above 85th percentile logins")
-                for r in (reasons or ["Multiple factors combined"]):
-                    st.markdown(f"- {r}")
+                st.caption(
+                    "The model explanation below explains the Random Forest "
+                    "ML component only. Hybrid risk also includes the global "
+                    "anomaly and profile components.")
+                render_individual_shap(user, context=f"analysis_{user['user']}")
+
+                st.markdown("#### Rule-Based Signals (not SHAP)")
+                render_rule_signals(user, df_full)
+
+                _user_profile = _profile_store.get(str(user["user"]))
+                render_profile_signals(user, _user_profile)
+    else:
+        st.info("No high-risk users match the current filters.")
 
     st.divider()
     st.subheader("💡 Recommendations")
@@ -994,6 +1418,6 @@ with tab5:
 st.divider()
 st.caption("🛡️ SOC Dashboard | Insider Threat Detection | v2.0")
 
-if not df.empty:
+if not df.empty and not st.session_state.get("_disable_autorefresh"):
     time.sleep(10)
     st.rerun()

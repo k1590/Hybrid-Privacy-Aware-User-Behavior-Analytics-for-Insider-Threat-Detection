@@ -1,8 +1,47 @@
 import pandas as pd
 import json
 import os
+import re
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, time as dt_time
+
+SHIFT_PRESETS = {
+    "day": ("06:00", "14:00"),
+    "evening": ("14:00", "22:00"),
+    "night": ("22:00", "06:00"),
+}
+SHIFT_LABELS = {
+    "unconfigured": "Not configured",
+    "day": "Day shift",
+    "evening": "Evening shift",
+    "night": "Night shift",
+    "custom": "Custom shift",
+}
+PROFILE_ESTABLISHED_DAYS = 30
+
+
+def _normalise_clock(value) -> dt_time:
+    """Parse HH:MM (or HH:MM:SS) into a minute-precision time."""
+    if isinstance(value, dt_time):
+        return value.replace(second=0, microsecond=0)
+    if value is None:
+        raise ValueError("Shift start and end times are required")
+    text = str(value).strip()
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", text)
+    if not match:
+        raise ValueError(f"Invalid time '{value}'; expected HH:MM")
+    hour, minute = int(match.group(1)), int(match.group(2))
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        raise ValueError(f"Invalid time '{value}'; expected HH:MM")
+    return dt_time(hour, minute)
+
+
+def _format_clock(value) -> str:
+    try:
+        return _normalise_clock(value).strftime("%H:%M")
+    except (TypeError, ValueError):
+        return ""
+
 
 class UserProfile:
     """User-specific behavioral profile for anomaly detection."""
@@ -14,9 +53,101 @@ class UserProfile:
         self.typical_pcs = []         # List of PCs user typically uses
         self.activity_history = []    # Recent activity for incremental updates
         self.data_points = 0       # Number of data points seen
+        self.shift_type = "unconfigured"
+        self.shift_start = None
+        self.shift_end = None
+        self.shift_updated_at = None
         self.created_at = datetime.now().isoformat()
         self.updated_at = datetime.now().isoformat()
-    
+
+    @property
+    def profile_status(self) -> str:
+        """Coarse profile maturity, based only on the observed days."""
+        return ("Established" if self.data_points >= PROFILE_ESTABLISHED_DAYS
+                else "Learning")
+
+    def _apply_shift_fields(self, shift_type, start, end):
+        """Validate and assign shift fields without changing timestamps."""
+        stype = str(shift_type or "unconfigured").strip().lower()
+        if stype == "unconfigured":
+            self.shift_type = "unconfigured"
+            self.shift_start = None
+            self.shift_end = None
+            return
+        if stype not in SHIFT_LABELS or stype == "unconfigured":
+            raise ValueError(f"Unsupported shift type '{shift_type}'")
+        if stype == "custom":
+            if start is None or end is None:
+                raise ValueError("Custom shifts require start and end times")
+        else:
+            preset_start, preset_end = SHIFT_PRESETS[stype]
+            start = start if start is not None else preset_start
+            end = end if end is not None else preset_end
+        start_time = _normalise_clock(start)
+        end_time = _normalise_clock(end)
+        if start_time == end_time:
+            raise ValueError("Shift start and end times must differ")
+        self.shift_type = stype
+        self.shift_start = _format_clock(start_time)
+        self.shift_end = _format_clock(end_time)
+
+    def set_shift(self, shift_type, start=None, end=None):
+        """Set a validated shift; raises ValueError for invalid input."""
+        self._apply_shift_fields(shift_type, start, end)
+        now = datetime.now().isoformat()
+        self.shift_updated_at = now
+        self.updated_at = now
+        return self
+
+    def clear_shift(self):
+        """Remove the configured shift while keeping the profile intact."""
+        self.shift_type = "unconfigured"
+        self.shift_start = None
+        self.shift_end = None
+        self.shift_updated_at = datetime.now().isoformat()
+        self.updated_at = self.shift_updated_at
+        return self
+
+    def has_configured_shift(self) -> bool:
+        return (self.shift_type in SHIFT_LABELS
+                and self.shift_type != "unconfigured"
+                and bool(self.shift_start) and bool(self.shift_end))
+
+    def get_shift_window(self):
+        """Return (start_time, end_time) or None when unconfigured/invalid."""
+        if not self.has_configured_shift():
+            return None
+        try:
+            start = _normalise_clock(self.shift_start)
+            end = _normalise_clock(self.shift_end)
+        except ValueError:
+            return None
+        if start == end:
+            return None
+        return start, end
+
+    def shift_label(self) -> str:
+        return SHIFT_LABELS.get(self.shift_type, "Not configured")
+
+    def is_within_shift(self, moment) -> bool:
+        """Whether a datetime/time falls inside the configured shift."""
+        window = self.get_shift_window()
+        if window is None:
+            return False
+        if isinstance(moment, str):
+            moment = pd.Timestamp(moment)
+        if isinstance(moment, dt_time):
+            minutes = moment.hour * 60 + moment.minute
+        elif hasattr(moment, "hour") and hasattr(moment, "minute"):
+            minutes = int(moment.hour) * 60 + int(moment.minute)
+        else:
+            raise ValueError("moment must be a datetime, time, or timestamp")
+        start = window[0].hour * 60 + window[0].minute
+        end = window[1].hour * 60 + window[1].minute
+        if start < end:
+            return start <= minutes < end
+        return minutes >= start or minutes < end
+
     def add_data_point(self, features: dict, hour: int = None, pc: str = None):
         """Add new data point and update baseline incrementally."""
         self.data_points += 1
@@ -93,6 +224,11 @@ class UserProfile:
             'typical_hours': self.typical_hours,
             'typical_pcs': self.typical_pcs,
             'data_points': self.data_points,
+            'profile_status': self.profile_status,
+            'shift_type': self.shift_type,
+            'shift_start': self.shift_start,
+            'shift_end': self.shift_end,
+            'shift_updated_at': self.shift_updated_at,
             'created_at': self.created_at,
             'updated_at': self.updated_at
         }
@@ -106,6 +242,19 @@ class UserProfile:
         profile.data_points = data.get('data_points', 0)
         profile.created_at = data.get('created_at', datetime.now().isoformat())
         profile.updated_at = data.get('updated_at', datetime.now().isoformat())
+        shift_type = data.get('shift_type', 'unconfigured')
+        shift_start = data.get('shift_start')
+        shift_end = data.get('shift_end')
+        try:
+            profile._apply_shift_fields(shift_type, shift_start, shift_end)
+            if profile.has_configured_shift():
+                profile.shift_updated_at = data.get('shift_updated_at')
+        except (TypeError, ValueError):
+            # Backward-compatible safe fallback for malformed stored shifts.
+            profile.shift_type = "unconfigured"
+            profile.shift_start = None
+            profile.shift_end = None
+            profile.shift_updated_at = None
         return profile
 
 
@@ -131,16 +280,29 @@ class ProfileStore:
         return self.profiles
     
     def save(self):
-        """Save profiles to storage."""
+        """Save profiles to storage (atomic JSON + flattened CSV)."""
+        self.storage_dir.mkdir(parents=True, exist_ok=True)
         data = {user_id: profile.to_dict() for user_id, profile in self.profiles.items()}
         
-        # Save JSON
-        self.json_path.write_text(json.dumps(data, indent=2), encoding='utf-8')
+        # Save JSON atomically so an interrupted write cannot corrupt profiles.
+        tmp_path = self.json_path.with_name(self.json_path.name + ".tmp")
+        tmp_path.write_text(json.dumps(data, indent=2), encoding='utf-8')
+        os.replace(tmp_path, self.json_path)
         
-        # Save CSV (flattened for inspection)
+        # Save CSV (flattened for inspection); existing columns are preserved.
         rows = []
         for user_id, profile in self.profiles.items():
-            row = {'user_id': user_id, 'data_points': profile.data_points}
+            row = {
+                'user_id': user_id,
+                'data_points': profile.data_points,
+                'profile_status': profile.profile_status,
+                'shift_type': profile.shift_type,
+                'shift_start': profile.shift_start,
+                'shift_end': profile.shift_end,
+                'shift_updated_at': profile.shift_updated_at,
+                'typical_hours': ','.join(str(h) for h in profile.typical_hours),
+                'typical_pcs': '|'.join(str(p) for p in profile.typical_pcs),
+            }
             for feature, stats in profile.baseline_features.items():
                 row[f'{feature}_mean'] = stats['mean']
                 row[f'{feature}_std'] = stats['std']
@@ -207,6 +369,44 @@ def load_profiles(storage_dir: str = "data") -> ProfileStore:
     return store
 
 
+def build_login_patterns(logon, store=None, activity="Logon",
+                         max_hours=6, max_pcs=10, save=True):
+    """Populate typical login hours/PCs from actual logon events.
+
+    This function only records observed values from the source data. It does
+    not infer a shift schedule and does not alter existing shift fields.
+    """
+    if store is None:
+        store = ProfileStore("data")
+    if logon is None or logon.empty:
+        return store
+
+    events = logon.copy()
+    if "activity" in events.columns:
+        events = events[events["activity"].astype(str) == str(activity)]
+    if "user" not in events.columns or events.empty:
+        return store
+    events["user"] = events["user"].astype(str)
+    if "date" in events.columns:
+        events["date"] = pd.to_datetime(events["date"], errors="coerce")
+        events = events.dropna(subset=["date"])
+
+    for uid, group in events.groupby("user"):
+        profile = store.get(uid)
+        if "date" in group.columns and not group.empty:
+            hours = group["date"].dt.hour.value_counts().head(max_hours)
+            profile.typical_hours = [int(hour) for hour in hours.index]
+        if "pc" in group.columns:
+            pcs = group["pc"].dropna().astype(str)
+            pcs = pcs[pcs.str.strip() != ""].value_counts().head(max_pcs)
+            profile.typical_pcs = [str(pc) for pc in pcs.index]
+        profile.updated_at = datetime.now().isoformat()
+
+    if save:
+        store.save()
+    return store
+
+
 TEMPORAL_FEATURES = [
     "logons", "after_hours_logons", "unique_pcs",
     "usb_connects", "file_copies", "emails", "email_bytes",
@@ -256,6 +456,7 @@ def build_temporal_profiles(daily, baseline_days=30, recent_days=7,
                 "std": float(max(vals.std(), 0.001)),
                 "count": len(vals),
             }
+        profile.updated_at = datetime.now().isoformat()
     store.save()
     return store
 
@@ -278,20 +479,35 @@ def recent_vs_baseline(profile, recent_vals: dict, threshold: float = 2.0):
 
 
 if __name__ == "__main__":
-    # Quick test
-    store = ProfileStore()
-    store.load()
-    
-    # Try building from final_features.csv if exists
-    features_path = Path("data/final_features.csv")
-    if features_path.exists():
-        print("Building profiles from final_features.csv...")
-        df = pd.read_csv(features_path)
-        
-        # Add user column if needed
-        if 'user' not in df.columns:
-            df['user'] = [f"USER_{i}" for i in range(len(df))]
-        
-        store = build_profiles_from_dataframe(df, store)
-    
-    print(f"Total profiles: {len(store.profiles)}")
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "--enrich-login-patterns":
+        store = ProfileStore("data")
+        store.load()
+        logon_path = Path("data/logon.csv")
+        if logon_path.exists():
+            logon = pd.read_csv(
+                logon_path, usecols=["date", "user", "pc", "activity"],
+                parse_dates=["date"])
+            build_login_patterns(logon, store)
+            print(f"Enriched login patterns for {len(store.profiles)} profiles")
+        else:
+            print("data/logon.csv not found; no pattern enrichment performed")
+    else:
+        # Quick test
+        store = ProfileStore()
+        store.load()
+
+        # Try building from final_features.csv if exists
+        features_path = Path("data/final_features.csv")
+        if features_path.exists():
+            print("Building profiles from final_features.csv...")
+            df = pd.read_csv(features_path)
+
+            # Add user column if needed
+            if 'user' not in df.columns:
+                df['user'] = [f"USER_{i}" for i in range(len(df))]
+
+            store = build_profiles_from_dataframe(df, store)
+
+        print(f"Total profiles: {len(store.profiles)}")

@@ -74,8 +74,11 @@ def main():
     df["global_anomaly_score"], df["global_anomaly"] = calculate_global_anomaly(X)
 
     print("[3/6] Temporal user profiles (30d baseline vs 7d recent) ...")
-    fresh_store = ProfileStore("data")
-    profiles = build_temporal_profiles(daily, store=fresh_store)
+    # Preserve operator-entered shift schedules and login-pattern fields
+    # instead of replacing the whole profile store on every retrain.
+    existing_store = ProfileStore("data")
+    existing_store.load()
+    profiles = build_temporal_profiles(daily, store=existing_store)
     print(f"  profiles with temporal baseline: "
           f"{sum(1 for p in profiles.profiles.values() if p.baseline_features)}")
     prof = calculate_profile_anomaly(daily, profiles.profiles)

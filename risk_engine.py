@@ -34,10 +34,18 @@ N_FOLDS = 5
 DRIFT_BASELINE_DAYS = 30
 DRIFT_RECENT_DAYS = 7
 
+PROFILE_TIMING_FEATURE = "after_hours_logons"
+PROFILE_FLAG_SCORE = 1.0 / 3.0
+_SHIFT_ADJUSTMENT_COLUMNS = [
+    "user", "shift_configured", "shift_type", "shift_start", "shift_end",
+    "shift_window", "shift_recent_logons", "shift_off_shift_logons",
+    "shift_anomaly", "shift_anomaly_available", "profile_anomaly_base",
+    "profile_anomaly", "profile_anomaly_flag", "profile_confidence",
+    "profile_adjusted",
+]
+
 MODEL_DIR = "results/models"
 
-# Fixed ordered feature list produced by explore_data.py. Inference (app,
-# simulator) must build X in exactly this order to match the saved scaler.
 ENGINE_FEATURES = [
     "after_hours", "total_logins", "after_hours_ratio", "login_count",
     "high_activity", "unique_pcs", "multi_pc_flag", "email_count",
@@ -193,6 +201,284 @@ def calculate_profile_anomaly(daily, profiles, feature_cols=None,
     prof_df = pd.DataFrame(rows)
     prof_df["user"] = prof_df["user"].astype(str)
     return prof_df
+
+
+def calculate_shift_aware_profile_anomaly(
+        daily, profiles, logon_events, feature_cols=None, threshold=2.0,
+        recent_days=DRIFT_RECENT_DAYS, end=None):
+    """Compute shift-aware profile anomalies for configured users.
+
+    The generic after-hours feature is removed from the profile baseline when
+    a shift is configured. Timing is then evaluated with the user's actual
+    authorized shift, and combined with the user's non-timing temporal
+    anomaly using max() so unrelated profile deviations are never suppressed.
+
+    Returns one row per configured user. `profile_adjusted` is 1 only when
+    both a non-timing baseline and recent logon timing evidence exist.
+    """
+    default_features = ["logons", "after_hours_logons", "unique_pcs",
+                        "usb_connects", "file_copies", "emails", "email_bytes"]
+    base_features = [f for f in (feature_cols or default_features)
+                     if f != PROFILE_TIMING_FEATURE]
+    configured = [
+        profile for profile in profiles.values()
+        if getattr(profile, "has_configured_shift", lambda: False)()
+    ]
+    if not configured:
+        return pd.DataFrame(columns=_SHIFT_ADJUSTMENT_COLUMNS)
+
+    daily_groups = {}
+    if daily is not None and not daily.empty and "user" in daily.columns:
+        daily = daily.copy()
+        daily["user"] = daily["user"].astype(str)
+        daily_groups = {uid: group for uid, group in daily.groupby("user")}
+
+    event_groups = {}
+    end_ts = None
+    if logon_events is not None and not logon_events.empty:
+        events = logon_events.copy()
+        if "activity" in events.columns:
+            events = events[events["activity"].astype(str) == "Logon"]
+        if "user" in events.columns and "date" in events.columns and not events.empty:
+            events["user"] = events["user"].astype(str)
+            events["date"] = pd.to_datetime(events["date"], errors="coerce")
+            events = events.dropna(subset=["date"])
+            if not events.empty:
+                end_ts = pd.Timestamp(end) if end is not None else events["date"].max()
+                events = events[
+                    (events["date"] > end_ts - pd.Timedelta(days=recent_days))
+                    & (events["date"] <= end_ts)
+                ]
+                event_groups = {uid: group for uid, group in events.groupby("user")}
+
+    rows = []
+    for profile in configured:
+        uid = str(profile.user_id)
+        window = profile.get_shift_window()
+        row = {
+            "user": uid,
+            "shift_configured": 1,
+            "shift_type": getattr(profile, "shift_type", "unconfigured"),
+            "shift_start": getattr(profile, "shift_start", None),
+            "shift_end": getattr(profile, "shift_end", None),
+            "shift_window": (f"{window[0].strftime('%H:%M')}-"
+                             f"{window[1].strftime('%H:%M')}") if window else None,
+            "shift_recent_logons": 0,
+            "shift_off_shift_logons": 0,
+            "shift_anomaly": np.nan,
+            "shift_anomaly_available": 0,
+            "profile_anomaly_base": np.nan,
+            "profile_anomaly": np.nan,
+            "profile_anomaly_flag": 0,
+            "profile_confidence": np.nan,
+            "profile_adjusted": 0,
+        }
+
+        group = daily_groups.get(uid)
+        if group is not None and not group.empty and profile.baseline_features:
+            group = group.sort_values("date")
+            user_end = group["date"].max()
+            recent = group[group["date"] > user_end - pd.Timedelta(days=recent_days)]
+            if not recent.empty:
+                zs, usable = [], 0
+                for col in base_features:
+                    if col not in profile.baseline_features or col not in recent.columns:
+                        continue
+                    bf = profile.baseline_features[col]
+                    if bf.get("std", 0.0) <= 1e-9:
+                        continue
+                    usable += 1
+                    z = abs((recent[col].astype(float).mean() - bf["mean"])
+                             / bf["std"])
+                    zs.append(z)
+                if zs:
+                    row["profile_anomaly_base"] = min(
+                        max(zs) / (threshold * 3), 1.0)
+                    row["profile_confidence"] = min(
+                        usable / max(len(base_features), 1), 1.0)
+
+        events = event_groups.get(uid)
+        if window is not None and events is not None and not events.empty:
+            recent_count = int(len(events))
+            off_count = int(sum(not profile.is_within_shift(ts)
+                                for ts in events["date"]))
+            row["shift_recent_logons"] = recent_count
+            row["shift_off_shift_logons"] = off_count
+            row["shift_anomaly"] = off_count / recent_count
+            row["shift_anomaly_available"] = 1
+
+        base_available = not pd.isna(row["profile_anomaly_base"])
+        shift_available = bool(row["shift_anomaly_available"])
+        if base_available and shift_available:
+            combined = max(float(row["profile_anomaly_base"]),
+                           float(row["shift_anomaly"]))
+            row["profile_anomaly"] = combined
+            row["profile_anomaly_flag"] = int(combined >= PROFILE_FLAG_SCORE)
+            row["profile_adjusted"] = 1
+        rows.append(row)
+
+    return pd.DataFrame(rows, columns=_SHIFT_ADJUSTMENT_COLUMNS)
+
+
+def recalculate_hybrid_and_alert(df):
+    """Recalculate hybrid/final risk and alert without touching ML/global."""
+    df = calculate_hybrid_risk(df)
+    df["alert"] = df["final_risk"].apply(generate_alert)
+    return df
+
+
+_ALERT_RANK = {"Normal": 0, "Suspicious": 1, "HIGH RISK": 2}
+
+
+def _known_alert(value):
+    """Return a known alert label, or None for missing/invalid values."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value)
+    return text if text in _ALERT_RANK else None
+
+
+def reconcile_alerts_with_history(df, previous_alerts=None):
+    """Keep the current alert current and retain higher prior alerts.
+
+    ``alert`` is always regenerated from the latest ``final_risk``.
+    ``historical_alert`` keeps the highest known alert seen for the row so
+    an earlier HIGH RISK can be audited without overriding the current label.
+    ``alert_preserved`` is 1 only while that historical label is higher than
+    the current alert.
+    """
+    df = df.copy()
+    if df.empty:
+        if "alert" not in df.columns:
+            df["alert"] = pd.Series(dtype=object)
+        if "historical_alert" not in df.columns:
+            df["historical_alert"] = pd.Series(dtype=object)
+        if "alert_preserved" not in df.columns:
+            df["alert_preserved"] = pd.Series(dtype=int)
+        return df
+
+    if "final_risk" in df.columns:
+        current = df["final_risk"].apply(generate_alert)
+    elif "alert" in df.columns:
+        current = df["alert"].fillna("Normal").astype(str)
+    else:
+        current = pd.Series("Normal", index=df.index, dtype=object)
+    current = current.fillna("Normal").astype(str)
+
+    if "historical_alert" in df.columns:
+        historical = df["historical_alert"].fillna("").astype(str)
+    else:
+        historical = pd.Series("", index=df.index, dtype=object)
+
+    if previous_alerts is None:
+        previous = pd.Series("", index=df.index, dtype=object)
+    else:
+        previous = pd.Series(previous_alerts)
+        if not previous.index.equals(df.index):
+            previous = previous.reindex(df.index)
+        previous = previous.fillna("").astype(str)
+
+    labels = []
+    for idx in df.index:
+        candidates = [current.at[idx], historical.at[idx], previous.at[idx]]
+        known = [label for label in (_known_alert(v) for v in candidates)
+                 if label is not None]
+        labels.append(
+            max(known, key=lambda label: _ALERT_RANK[label])
+            if known else "Normal")
+
+    df["alert"] = current
+    df["historical_alert"] = pd.Series(labels, index=df.index, dtype=object)
+    current_rank = df["alert"].map(_ALERT_RANK).fillna(0).astype(int)
+    history_rank = df["historical_alert"].map(_ALERT_RANK).fillna(0).astype(int)
+    df["alert_preserved"] = (history_rank > current_rank).astype(int)
+    return df
+
+
+def apply_profile_adjustments(df, adjustments):
+    """Apply shift-aware profile rows and recalculate hybrid risk.
+
+    ml_prob and global_anomaly_score are never modified here. Only the
+    profile component is replaced, and only for rows where profile_adjusted
+    is 1.
+    """
+    df = df.copy()
+    if "profile_adjusted" not in df.columns:
+        df["profile_adjusted"] = 0
+
+    for col in _SHIFT_ADJUSTMENT_COLUMNS:
+        if col in ("user", "profile_anomaly", "profile_anomaly_flag",
+                   "profile_confidence"):
+            continue
+        if col in df.columns:
+            if col in ("shift_configured", "shift_anomaly_available",
+                       "profile_adjusted"):
+                df[col] = 0
+            else:
+                df[col] = np.nan
+    df["profile_adjusted"] = 0
+
+    if adjustments is None or adjustments.empty:
+        return recalculate_hybrid_and_alert(df)
+
+    users = df["user"].astype(str) if "user" in df.columns else None
+    for _, adj in adjustments.iterrows():
+        if users is None:
+            break
+        mask = users == str(adj["user"])
+        if not mask.any():
+            continue
+        for col in _SHIFT_ADJUSTMENT_COLUMNS:
+            if col in ("user", "profile_anomaly", "profile_anomaly_flag",
+                       "profile_confidence") or col not in df.columns:
+                continue
+            df.loc[mask, col] = adj[col]
+        if int(adj.get("profile_adjusted", 0)) == 1:
+            df.loc[mask, "profile_anomaly"] = float(adj["profile_anomaly"])
+            df.loc[mask, "profile_anomaly_flag"] = int(
+                adj["profile_anomaly_flag"])
+            df.loc[mask, "profile_adjusted"] = 1
+
+    return recalculate_hybrid_and_alert(df)
+
+
+def restore_profile_adjustments(df, generic_anomalies):
+    """Restore previously adjusted users to their generic profile anomaly.
+
+    Used before reapplying shifts so a cleared/disabled shift cannot leave a
+    stale shift-adjusted profile score behind.
+    """
+    df = df.copy()
+    if "profile_adjusted" not in df.columns:
+        return df
+    adjusted_mask = df["profile_adjusted"].fillna(0).astype(int) == 1
+    if not adjusted_mask.any():
+        return df
+    if generic_anomalies is None or generic_anomalies.empty:
+        return df
+
+    generic = generic_anomalies.copy()
+    generic["user"] = generic["user"].astype(str)
+    lookup = generic.set_index("user")
+    for idx in df.index[adjusted_mask]:
+        uid = str(df.at[idx, "user"])
+        if uid not in lookup.index:
+            continue
+        row = lookup.loc[uid]
+        df.at[idx, "profile_anomaly"] = row["profile_anomaly"]
+        df.at[idx, "profile_anomaly_flag"] = int(
+            row.get("profile_anomaly_flag", 0))
+        if "profile_confidence" in df.columns:
+            df.at[idx, "profile_confidence"] = row.get(
+                "profile_confidence", df.at[idx, "profile_confidence"])
+        df.at[idx, "profile_adjusted"] = 0
+        for col in ("shift_configured", "shift_type", "shift_start",
+                    "shift_end", "shift_window", "shift_recent_logons",
+                    "shift_off_shift_logons", "shift_anomaly",
+                    "shift_anomaly_available", "profile_anomaly_base"):
+            if col in df.columns:
+                df.at[idx, col] = np.nan
+    return recalculate_hybrid_and_alert(df)
 
 
 def calculate_hybrid_risk(df):

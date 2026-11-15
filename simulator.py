@@ -153,6 +153,7 @@ def recompute_risk(df):
     df = calculate_hybrid_risk(df)
     df["final_risk"] = df["hybrid_risk"].apply(classify_risk_level)
     df["alert"] = df["final_risk"].apply(generate_alert)
+    df["alert_preserved"] = 0
     return df
 
 

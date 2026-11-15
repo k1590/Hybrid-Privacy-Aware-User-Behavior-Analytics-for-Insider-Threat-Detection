@@ -14,3 +14,5 @@ major\ project\ research\ papers/
 .graphify_python
 .graphify_uncached.txt
 _graphify_ast.py
+.streamlit/secrets.toml
+.pytest_cache/
